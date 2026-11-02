@@ -370,10 +370,12 @@ export const playground = {
    * stands right above it) and reaches down over the bottom nav: the page
    * keeps 96px (+ the app's safe area) free for the nav, so -88px lands 8px
    * above the screen's edge. z-50 lifts it over the nav's z-40.
+   * From md up, 372px holds exactly six 44px swatches per row (two rows of
+   * twelve), with or without a classic scrollbar.
    */
   panel: "absolute inset-x-2 -bottom-[88px] top-[40%] z-50 gap-3 rounded-3xl border border-dodi-200 bg-white p-4",
   webPanel:
-    "flex flex-col overflow-y-auto shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none max-md:bottom-[calc(env(safe-area-inset-bottom,0px)-88px)] md:inset-x-auto md:bottom-auto md:right-24 md:top-1/2 md:max-h-[86%] md:w-[340px] md:-translate-y-1/2",
+    "flex flex-col overflow-y-auto shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none max-md:bottom-[calc(env(safe-area-inset-bottom,0px)-88px)] md:inset-x-auto md:bottom-auto md:right-24 md:top-1/2 md:max-h-[86%] md:w-[372px] md:-translate-y-1/2",
   /** The stage's column while open on a phone: the character centred in the top half. */
   stageOpen: "my-0 h-[40%] justify-end py-0",
   webStageOpen: "max-md:my-0 max-md:h-[40%] max-md:justify-end max-md:py-0",
