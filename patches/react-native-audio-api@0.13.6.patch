@@ -16,8 +16,21 @@ index 0f997f8ebaae0243057cc920be5c86a7fbf679ad..2d1a1cb4fae3e2ba8730dbab835d6923
        ->setDirection(oboe::Direction::Input)
        ->setFormat(oboe::AudioFormat::Float)
        ->setFormatConversionAllowed(true)
+diff --git a/ios/audioapi/ios/system/AudioEngine.h b/ios/audioapi/ios/system/AudioEngine.h
+index 71279285cf833428f31e1f9c33d05b33c5c15b74..b4d68ed43d36cf8dd5f821356fe50d651ede7b4c 100644
+--- a/ios/audioapi/ios/system/AudioEngine.h
++++ b/ios/audioapi/ios/system/AudioEngine.h
+@@ -53,6 +53,8 @@ typedef NS_ENUM(NSInteger, AudioEngineState) {
+ - (void)stopIfPossible;
+ 
+ - (void)restartAudioEngine;
++- (BOOL)ownsEngine:(id)engine;
++- (void)reconfigureAfterConfigurationChange;
+ 
+ - (void)logAudioEngineState;
+ 
 diff --git a/ios/audioapi/ios/system/AudioEngine.mm b/ios/audioapi/ios/system/AudioEngine.mm
-index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035071148a5 100644
+index d0e77d89c1d26f721e093702b2fd75e02339a86e..4f192aec5ad5bb482ca4d2ea00ee23c97457fae6 100644
 --- a/ios/audioapi/ios/system/AudioEngine.mm
 +++ b/ios/audioapi/ios/system/AudioEngine.mm
 @@ -42,6 +42,9 @@
@@ -30,7 +43,7 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
  - (void)resetInputNode;
  - (void)rebuildAudioEngineAndResumeIfNeeded;
  - (void)notifyConfigurationChanges;
-@@ -59,6 +62,22 @@ static AudioEngine *_sharedInstance = nil;
+@@ -59,6 +62,30 @@ static AudioEngine *_sharedInstance = nil;
    }
  
    self.audioEngine = [[AVAudioEngine alloc] init];
@@ -39,13 +52,21 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
 +  // speaks), so the engine's I/O needs Apple's voice processing (echo
 +  // cancellation + AGC). The voiceChat session mode alone doesn't enable it for
 +  // AVAudioEngine. It has to be set on a stopped engine, before any input format
-+  // is read (voice processing changes it), so it is enabled here, once, at
-+  // creation. A failure (e.g. no record-capable session yet, simulator) only
-+  // logs: audio still works, without echo cancellation. On a Mac (iOS app on
-+  // Apple silicon) success is not enough: the macOS voice processor also needs
-+  // the engine's input and output formats to match, or the engine never starts
-+  // and both playback and recording stay silent. usesMatchedVoiceProcessingFormat
-+  // and connectMatchedOutputFormatIfNeeded below handle that case.
++  // is read (voice processing changes it), so it is enabled at creation, and
++  // only for an engine that records: enabling it reconfigures the device's I/O,
++  // which posts AVAudioEngineConfigurationChangeNotification. An engine created
++  // at module load (app start) or for playback alone never touches it; the
++  // first recorder rebuilds the engine with it (attachInputNodeWithReceiverBlock).
++  // A failure (e.g. simulator) only logs: audio still works, without echo
++  // cancellation. On a Mac (iOS app on Apple silicon) success is not enough: the
++  // macOS voice processor also needs the engine's input and output formats to
++  // match, or the engine never starts and both playback and recording stay
++  // silent. usesMatchedVoiceProcessingFormat and connectMatchedOutputFormatIfNeeded
++  // below handle that case.
++  if (self.inputRegistration == nil) {
++    return;
++  }
++
 +  NSError *voiceProcessingError = nil;
 +  if (![self.audioEngine.inputNode setVoiceProcessingEnabled:YES error:&voiceProcessingError]) {
 +    NSLog(@"AudioEngine: voice processing not enabled: %@", [voiceProcessingError debugDescription]);
@@ -53,7 +74,7 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
  }
  
  - (void)destroyAudioEngine
-@@ -163,6 +182,58 @@ static AudioEngine *_sharedInstance = nil;
+@@ -163,6 +190,58 @@ static AudioEngine *_sharedInstance = nil;
    [self.audioEngine connect:sourceNode to:self.audioEngine.mainMixerNode format:format];
  }
  
@@ -112,7 +133,7 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
  - (AVAudioFormat *)liveInputFormat
  {
    std::scoped_lock lock(_engineLock);
-@@ -183,6 +254,14 @@ static AudioEngine *_sharedInstance = nil;
+@@ -183,6 +262,14 @@ static AudioEngine *_sharedInstance = nil;
      return nil;
    }
  
@@ -127,7 +148,22 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
    return inputFormat;
  }
  
-@@ -394,6 +473,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -300,6 +387,14 @@ static AudioEngine *_sharedInstance = nil;
+   registration.onInputConfigurationChange = onInputConfigurationChange;
+   self.inputRegistration = registration;
+ 
++  // dodi patch: an engine created without a recorder has no voice processing
++  // (see createAudioEngineIfNeeded). The recorder stopped it before attaching,
++  // so rebuild it now, with voice processing, and re-attach the tracked nodes.
++  if (![self.audioEngine isRunning] && ![self.audioEngine.inputNode isVoiceProcessingEnabled]) {
++    [self rebuildAudioEngine];
++    return;
++  }
++
+   [self materializeInputNodeIfNeeded];
+ }
+ 
+@@ -394,6 +489,7 @@ static AudioEngine *_sharedInstance = nil;
      return;
    }
  
@@ -135,7 +171,7 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
    [self.audioEngine prepare];
    [self.audioEngine startAndReturnError:&error];
  
-@@ -491,6 +571,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -491,6 +587,7 @@ static AudioEngine *_sharedInstance = nil;
      return false;
    }
  
@@ -143,3 +179,153 @@ index d0e77d89c1d26f721e093702b2fd75e02339a86e..7e28b770a80c1ee974e95ce6ad30e035
    [self.audioEngine prepare];
    [self.audioEngine startAndReturnError:&error];
  
+@@ -574,6 +671,62 @@ static AudioEngine *_sharedInstance = nil;
+   [self rebuildAudioEngineAndResumeIfNeeded];
+ }
+ 
++// dodi patch: whether a configuration-change notification came from the
++// current engine (not one an earlier rebuild already dropped).
++- (BOOL)ownsEngine:(id)engine
++{
++  std::scoped_lock lock(_engineLock);
++  return engine != nil && engine == self.audioEngine;
++}
++
++// dodi patch: the response to a hardware/route configuration change. Apple's
++// documented handling: the engine stopped itself, so reconnect the nodes (the
++// formats may have changed) and start it again. The upstream code allocated a
++// new AVAudioEngine instead, and a new recording engine enables voice
++// processing, which reconfigures the I/O and posts the next configuration
++// change: an endless rebuild loop on a real iPhone/iPad that kept the system
++// audio server busy (device hot, whole OS stuttering). Keeping the instance
++// keeps its voice processing as is, so nothing here posts a new change.
++- (void)reconfigureAfterConfigurationChange
++{
++  std::scoped_lock lock(_engineLock);
++
++  if (self.audioEngine == nil || ![self hasTrackedGraph]) {
++    return;
++  }
++
++  if (self.state == AudioEngineState::AudioEngineStateInterrupted) {
++    // The interruption's end restarts the engine (onInterruptionEnd).
++    return;
++  }
++
++  if ([self.audioEngine isRunning]) {
++    [self.audioEngine stop];
++  }
++
++  for (AVAudioSourceNode *sourceNode in [self.sourceNodes allValues]) {
++    [self.audioEngine detachNode:sourceNode];
++  }
++
++  if (self.inputNode != nil) {
++    [self.audioEngine detachNode:self.inputNode];
++  }
++
++  self.sourceNodes = [[NSMutableDictionary alloc] init];
++  self.sourceFormats = [[NSMutableDictionary alloc] init];
++  self.inputNode = nil;
++
++  [self materializeTrackedNodesIfNeeded];
++  self.graphNeedsRebuild = false;
++  self.sessionDeactivationInvalidatedGraph = false;
++
++  if (self.state == AudioEngineState::AudioEngineStateRunning) {
++    [self startEngine];
++  }
++
++  [self notifyConfigurationChanges];
++}
++
+ - (void)logAudioEngineState
+ {
+   std::scoped_lock lock(_engineLock);
+diff --git a/ios/audioapi/ios/system/SystemNotificationManager.mm b/ios/audioapi/ios/system/SystemNotificationManager.mm
+index 5557d585554ba6681fd510cb8934cba87bc7ee4e..c01b25f6d4ba27ce786ed4e658b0b5b3e8e61dc9 100644
+--- a/ios/audioapi/ios/system/SystemNotificationManager.mm
++++ b/ios/audioapi/ios/system/SystemNotificationManager.mm
+@@ -4,6 +4,23 @@
+ #import <audioapi/ios/system/AudioSessionManager.h>
+ #import <audioapi/ios/system/SystemNotificationManager.h>
+ 
++// dodi patch: bookkeeping for handleEngineConfigurationChange, touched only on
++// the main queue.
++@interface SystemNotificationManager () {
++  BOOL _isReconfigurationPending;
++  NSTimeInterval _reconfigurationWindowStart;
++  NSUInteger _reconfigurationsInWindow;
++}
++@end
++
++// A burst of notifications (one route change posts several) becomes one
++// reconfiguration after this delay.
++static const NSTimeInterval kReconfigurationCoalesceSeconds = 0.25;
++// Circuit breaker: at most this many reconfigurations per window. Anything
++// beyond is a feedback loop, not the user plugging in headphones.
++static const NSUInteger kMaxReconfigurationsPerWindow = 3;
++static const NSTimeInterval kReconfigurationWindowSeconds = 5.0;
++
+ @implementation SystemNotificationManager
+ 
+ static NSString *NotificationManagerContext = @"SystemNotificationManagerContext";
+@@ -247,17 +264,54 @@ static NSString *NotificationManagerContext = @"SystemNotificationManagerContext
+   });
+ }
+ 
++// dodi patch: upstream rebuilt the whole engine on every notification, from any
++// engine. On a device that fed itself in a loop (see AudioEngine
++// reconfigureAfterConfigurationChange). Now: notifications from an engine that
++// was already replaced are dropped, bursts are coalesced, the current engine is
++// reconnected in place, and a circuit breaker caps it so no cause can loop.
+ - (void)handleEngineConfigurationChange:(NSNotification *)notification
+ {
+-  AudioEngine *audioEngine = self.audioAPIModule.audioEngine;
+-  AudioSessionManager *sessionManager = self.audioAPIModule.audioSessionManager;
++  id sender = notification.object;
+ 
+   dispatch_async(dispatch_get_main_queue(), ^{
+-    [sessionManager markInactive];
+-    [audioEngine restartAudioEngine];
++    AudioEngine *audioEngine = self.audioAPIModule.audioEngine;
++
++    if (sender != nil && ![audioEngine ownsEngine:sender]) {
++      return;
++    }
++
++    if (self->_isReconfigurationPending) {
++      return;
++    }
++
++    self->_isReconfigurationPending = YES;
++    dispatch_after(
++        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kReconfigurationCoalesceSeconds * NSEC_PER_SEC)),
++        dispatch_get_main_queue(),
++        ^{ [self reconfigureEngineIfAllowed]; });
+   });
+ }
+ 
++- (void)reconfigureEngineIfAllowed
++{
++  _isReconfigurationPending = NO;
++
++  NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
++  if (now - _reconfigurationWindowStart > kReconfigurationWindowSeconds) {
++    _reconfigurationWindowStart = now;
++    _reconfigurationsInWindow = 0;
++  }
++
++  if (_reconfigurationsInWindow >= kMaxReconfigurationsPerWindow) {
++    NSLog(@"[NotificationManager] Configuration changes keep coming; ignoring this one (loop guard).");
++    return;
++  }
++
++  _reconfigurationsInWindow += 1;
++  [self.audioAPIModule.audioSessionManager markInactive];
++  [self.audioAPIModule.audioEngine reconfigureAfterConfigurationChange];
++}
++
+ - (void)startPollingSecondaryAudioHint
+ {
+   if (self.hintPollingTimer) {
