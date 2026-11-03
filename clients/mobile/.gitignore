@@ -2,8 +2,11 @@ node_modules/
 .expo/
 .expo-export/
 dist/
-ios/
-android/
+# The generated native projects (expo prebuild), not the local modules' ios/ and
+# android/ sources: EAS uploads only what git doesn't ignore.
+/ios/
+/android/
+modules/*/android/build/
 *.aab
 *.apk
 .env.local
