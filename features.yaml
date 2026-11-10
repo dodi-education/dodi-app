@@ -694,6 +694,14 @@ features:
     web_paths: ["clients/web/src/app/[locale]/games/[id]/page.tsx"]
     notes: A crawlable web page; the app opens shared links in the in-app player instead.
 
+  - id: public.app-store-banner
+    area: public
+    title: Smart App Banner offering the iOS app in Safari
+    web: done
+    mobile: n/a
+    web_paths: ["clients/web/src/app/layout.tsx"]
+    notes: Advertises the app itself, so it has no place inside it. Official deployment (app.dodi.app) only.
+
   - id: mobile.notifications
     area: mobile
     title: Local notifications (build finished, build paused)
