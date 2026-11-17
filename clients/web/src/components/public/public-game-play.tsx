@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { GameStage } from "@/components/games/game-stage";
+import { localDateOf, parseMilestones, previewMilestoneStates } from "@dodi/games/milestones";
+import type { Json } from "@dodi/types/database";
 import type { GameGoal } from "@dodi/types/games";
 
 /**
@@ -11,6 +13,10 @@ import type { GameGoal } from "@dodi/types/games";
  * because the buttons live in the title-bar slot, not in this subtree.
  */
 export const PUBLIC_GAME_RESET_EVENT = "public-game-reset";
+
+const noSubscription = (): (() => void) => () => {};
+const browserToday = (): string => localDateOf(new Date());
+const serverToday = (): string | null => null;
 
 /**
  * Anonymous play surface: just the sandboxed stage. No autosave, no play
@@ -23,13 +29,21 @@ export function PublicGamePlay({
   codeBundle,
   goal,
   locale,
+  milestones,
 }: {
   gameId: string;
   codeBundle: string;
   goal?: GameGoal;
   locale?: string;
+  /** The published milestones (no rewards): shown by today's date, nothing granted. */
+  milestones?: Json;
 }) {
   const [resetNonce, setResetNonce] = useState(0);
+  // The visitor's local date: computed in the browser only (the page is server-rendered).
+  const today = useSyncExternalStore(noSubscription, browserToday, serverToday);
+  const declared = parseMilestones(milestones);
+  // Wait for the date, so the very first dodi:init already carries the doors.
+  const isWaitingForDate = declared !== null && today === null;
 
   useEffect(() => {
     const handleReset = () => setResetNonce((nonce) => nonce + 1);
@@ -37,6 +51,8 @@ export function PublicGamePlay({
     return () =>
       window.removeEventListener(PUBLIC_GAME_RESET_EVENT, handleReset);
   }, []);
+
+  if (isWaitingForDate) return null;
 
   return (
     <GameStage
@@ -48,6 +64,8 @@ export function PublicGamePlay({
       codeBundle={codeBundle}
       goal={goal}
       locale={locale}
+      milestones={declared && today ? previewMilestoneStates(declared, today) : undefined}
+      isMilestonePreview
       variant="framed"
       align="start"
     />

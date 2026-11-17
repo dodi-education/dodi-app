@@ -5,6 +5,7 @@
  * endpoints. The web wires the same ports in `lib/games/studio-ports.ts`.
  */
 import { AppState } from "react-native";
+import { rewardAssetOptions } from "@dodi/client-state/character-asset-store";
 import { createTelemetry } from "@dodi/client-state/telemetry";
 import type { StudioEditorPorts, StudioPorts, StudioTelemetry } from "@dodi/studio/ports";
 import { createScreenshotService } from "@dodi/studio/screenshot-service";
@@ -60,6 +61,9 @@ export function createMobileStudioPorts(): StudioPorts {
     telemetry: studioTelemetry(),
     games,
     checkpoints: fileCheckpointStore,
+    rewardAssets: {
+      list: async () => rewardAssetOptions(await clientState.characterAssets.getState().load()),
+    },
   };
 }
 

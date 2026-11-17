@@ -25,6 +25,7 @@
 import { z } from "zod/v4";
 
 import { getProviderDefinition } from "@dodi/ai/providers";
+import { parseMilestones } from "@dodi/games/milestones";
 import { createThinkingProvider } from "@dodi/ai/thinking-providers/factory";
 import {
   HARD_REJECTION_CODES,
@@ -46,6 +47,7 @@ import {
   rejectPublication,
 } from "./game-publications";
 import { listTranslations } from "./game-translations";
+import { getGameMetadata } from "./games";
 import {
   notifyPublicationRejected,
   notifyPublisherApproved,
@@ -137,6 +139,8 @@ function criteriaLines(codes: readonly string[]): string {
 export function buildReviewPrompt(
   publication: Game,
   listingTranslations: GameTranslation[] = [],
+  /** Reward accessory names by published asset id (for the milestone list). */
+  rewardNames: Record<string, string> = {},
 ): {
   system: string;
   user: string;
@@ -172,6 +176,19 @@ or
         .join("\n")}`
     : "";
 
+  const capabilities = getGameMetadata(publication).capabilities ?? [];
+  const milestones = parseMilestones(publication.milestones);
+  const milestonesSection = milestones
+    ? `\nMilestones (reported by the game, rewards granted by the app):\n${milestones.items
+        .map(
+          (m) =>
+            `- ${m.key}${m.label ? ` "${m.label}"` : ""}${m.availableOn ? `, from ${m.availableOn}` : ""}${
+              m.reward ? `, reward: ${rewardNames[m.reward] ?? "an accessory"}` : ""
+            }`,
+        )
+        .join("\n")}`
+    : "";
+
   const user = `# Submission
 
 Title: ${publication.title}
@@ -182,7 +199,8 @@ Success criteria (JSON): ${JSON.stringify(publication.success_criteria)}
 Tags: ${publication.tags.join(", ") || "(none)"}
 Target age: ${publication.target_age_min}-${publication.target_age_max}
 Estimated duration: ${publication.estimated_duration_minutes} minutes
-Progress kind: ${publication.progress_kind}${translationsSection}
+Progress kind: ${publication.progress_kind}
+Declared capabilities: ${capabilities.join(", ") || "(none)"}${milestonesSection}${translationsSection}
 
 ----- BEGIN BRIEFING (markdown) -----
 ${publication.markdown}
@@ -193,6 +211,21 @@ ${publication.code_bundle}
 ----- END CODE BUNDLE -----`;
 
   return { system, user };
+}
+
+/** Names of the reward accessories a submission's milestones grant, by id. */
+async function rewardNamesOf(db: Db, publication: Game): Promise<Record<string, string>> {
+  const ids = (parseMilestones(publication.milestones)?.items ?? []).flatMap((m) =>
+    m.reward ? [m.reward] : [],
+  );
+  if (ids.length === 0) return {};
+  const rows = await db
+    .selectFrom("published_character_assets")
+    .select(["id", "name"])
+    .where("id", "in", ids)
+    .where("account_id", "=", publication.account_id ?? "")
+    .execute();
+  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
 }
 
 export interface ReviewRunResult {
@@ -264,7 +297,8 @@ export async function processPendingPublications(
     try {
       const provider = factory(config.provider, config.apiKey, config.model);
       const listingTranslations = await listTranslations(db, claimed.id);
-      const { system, user } = buildReviewPrompt(claimed, listingTranslations);
+      const rewardNames = await rewardNamesOf(db, claimed);
+      const { system, user } = buildReviewPrompt(claimed, listingTranslations, rewardNames);
       const raw = await provider.generateJson(system, user);
       const parsed = ReviewVerdictSchema.safeParse(raw);
       if (!parsed.success) {

@@ -166,6 +166,18 @@ When the task provides a learning goal and/or success definition, set "progressK
 map the success definition onto a "successCriteria" object (standardized metrics only), and make the game
 report every required metric through state.dodi.metrics and game:progress messages.
 
+## Milestones and Rewards
+Use milestones ONLY when the parent asks for distinct stages the app should track per child: the
+doors of an Advent calendar, levels, chapters. Pass them as "milestones" to write_game_code (keys,
+optional labels and availableOn dates), declare the 'milestones' capability and follow its
+implementation note: draw every milestone from dodi:init payload.milestones, never from your own
+clock, report one with game:event { event: 'milestone_reached', key } after its activity is
+done, and react to set_milestone_result. When the parent wants milestones to give rewards
+(accessories for the child's companion), call list_reward_assets and use only the ids it returns;
+match the parent's wishes by name and slot. The app shows the reward itself: never draw, name or
+promise a specific reward in the game. Each milestone should be a short activity of its own, not a
+bare button.
+
 ${GAME_CANVAS_TEMPLATE}
 
 ${designLanguageDoc(context.perspective)}

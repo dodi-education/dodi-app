@@ -44,6 +44,7 @@ const GAME: StudioBuildGame = {
   generateBackgroundImage: false,
   generatePreviewImage: false,
   capabilities: [],
+  milestones: null,
   previewImage: null,
 };
 
@@ -199,6 +200,32 @@ describe("runStudioBuild", () => {
     expect(ports.telemetry.reportUsage).toHaveBeenCalledWith(
       expect.objectContaining({ eventType: "game_create", gameId: "game-1", model: "claude-test" }),
     );
+  });
+
+  it("seals milestones into the persist and hands the agent the reward port", async () => {
+    const milestones = { v: 1 as const, items: [{ key: "door-01", reward: "asset-1", availableOn: "2026-12-01" }] };
+    agent.mockResolvedValue(result({ milestones }));
+    const list = vi.fn(async () => [{ id: "asset-1", name: "Santa hat", description: "", socket: "socket_head_top" }]);
+    const outcome = await runStudioBuild(input(), { ...ports, rewardAssets: { list } });
+    const patch = patches[0];
+    expect(String(patch.milestones)).toMatch(/^enc:v1:/);
+    expect(JSON.stringify(patch)).not.toContain("door-01");
+    if (outcome.kind === "built") expect(outcome.savedRow?.milestones).toEqual(milestones);
+    const params = agent.mock.calls[0][0] as RunGameAgentParams;
+    expect(await params.onListRewardAssets?.()).toHaveLength(1);
+  });
+
+  it("clears milestones the agent removed, and offers no reward tool without the port", async () => {
+    agent.mockResolvedValue(result({ milestones: null }));
+    await runStudioBuild(input(), ports);
+    expect(session.decryptJson(String(patches[0].milestones))).toEqual({});
+    expect((agent.mock.calls[0][0] as RunGameAgentParams).onListRewardAssets).toBeUndefined();
+  });
+
+  it("passes the declared milestones as the edit baseline", () => {
+    const milestones = { v: 1 as const, items: [{ key: "door-01" }] };
+    const task = buildAgentTask(input({ game: { ...GAME, built: true, codeBundle: CODE, milestones } }));
+    expect(task.payload).toMatchObject({ existingMeta: { milestones } });
   });
 
   it("runs the agent on the device's key with the child context assembled locally", async () => {

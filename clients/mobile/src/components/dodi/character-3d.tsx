@@ -4,6 +4,7 @@ import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
 import { useIsFocused } from "expo-router";
 import { DEFAULT_CHARACTER_MODEL, type CharacterModelRef } from "@dodi/character/character-catalog";
 import { defaultLook, type CompanionLook } from "@dodi/character/character-look";
+import type { UnlockedAssets } from "@dodi/types/milestones";
 import { canvasScaleFor, type CharacterStage } from "@dodi/character/character-stage";
 import { characterPoseFor, IDLE_POSE, type CompanionState } from "@dodi/character/character-pose";
 import type { FigureModeInput } from "@dodi/character/figure-mode";
@@ -34,6 +35,8 @@ export interface Character3dProps {
   model: CharacterModelRef;
   /** The companion's look to wear (a look being tried on, else the saved one). */
   look: CompanionLook;
+  /** The kid's unlocked rewards: only these reward accessories show (a sibling's never). */
+  unlockedAssets?: UnlockedAssets;
   /** GL setup failed: the view falls back to the 2D figure. */
   onFailed: () => void;
   /** The voice session's state; unset, the character stands by (idle). */
@@ -141,6 +144,7 @@ export function Character3d({
   stage,
   model,
   look,
+  unlockedAssets,
   onFailed,
   state,
   isThinking = false,
@@ -185,7 +189,7 @@ export function Character3d({
   useEffect(() => (voiceLevel ? routeVoiceLevel(voiceLevel) : undefined), [voiceLevel]);
   // The look as this stage can wear it: the family's own assets only while
   // they exist, and the stage's model (a custom avatar may have fallen back).
-  const wornLook = useWornLook(look);
+  const wornLook = useWornLook(look, unlockedAssets);
   useEffect(() => {
     if (!stage || !wornLook) return;
     setCharacterLook(wornLook.model === model ? wornLook : { ...wornLook, model, colors: {} });

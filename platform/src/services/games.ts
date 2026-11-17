@@ -85,6 +85,8 @@ export interface CreateCustomGameInput {
   successDefinition?: string;
   /** Plain object for system/publication rows; a sealed `enc:v1:` string for private ones. */
   successCriteria?: SuccessCriteria | string;
+  /** Plain object for publication rows; a sealed `enc:v1:` string for private ones. */
+  milestones?: Json;
   progressKind?: ProgressKind;
   /** 100x100 list preview (sealed for private games; import/remix carry one). */
   previewImage?: string | null;
@@ -278,6 +280,7 @@ export async function createCustomGame(
     learning_goal: input.learningGoal ?? "",
     success_definition: input.successDefinition ?? "",
     success_criteria: toJsonbValue(input.successCriteria ?? {}),
+    milestones: toJsonbValue(input.milestones ?? {}),
     progress_kind: input.progressKind ?? "open",
     preview_image: input.previewImage ?? null,
     agent_transcript_enc: input.agentTranscriptEnc ?? null,

@@ -527,6 +527,14 @@
       "pirouette": "Pirouette",
       "backflip": "Backflip",
       "wave": "Wave"
+    },
+    "slots": {
+      "socket_head_top": "On the head",
+      "socket_eyes": "Eyes",
+      "socket_ears": "Ears",
+      "socket_neck": "Neck",
+      "socket_back": "Back",
+      "other": "More"
     }
   },
   "memory": {
@@ -633,7 +641,17 @@
     "noThinkingModel": "Ask a grown-up to set up a thinking model in Settings so dodi can write.",
     "textGenerationFailed": "dodi could not write that right now. Try again.",
     "snapshotSaveFailed": "The snapshot could not be saved.",
-    "snapshotShareFailed": "The snapshot could not be shared."
+    "snapshotShareFailed": "The snapshot could not be shared.",
+    "rewardTitle": "You won something!",
+    "rewardBody": "{name} is yours now.",
+    "rewardWear": "Put it on",
+    "rewardLater": "Later",
+    "rewardWearing": "Putting it on…",
+    "rewardWearFailed": "That did not work. You can put it on in the Playground.",
+    "rewardDialogLabel": "New accessory: {name}",
+    "homeMilestoneTitle": "A door is waiting",
+    "homeMilestoneBody": "{label} in {game} is ready to open.",
+    "homeMilestoneOpen": "Open {game}"
   },
   "tags": {
     "alphabet": "Alphabet",
@@ -1103,7 +1121,21 @@
     "otherBuildRunning": "dodi is already building another game. Wait until it is done, then try again.",
     "resumeBuildNotice": "dodi's last build of this game was interrupted. Continue where it stopped?",
     "resumeBuild": "Continue building",
-    "discardResumableBuild": "Discard"
+    "discardResumableBuild": "Discard",
+    "milestonesTitle": "Milestones",
+    "milestonesHint": "Pick what each one gives. To add, remove or re-date milestones, ask dodi in the chat. A game that is already on Discover changes there when you publish it again.",
+    "milestoneAlways": "Any day",
+    "milestoneNoReward": "No reward",
+    "milestoneRewardMissing": "Accessory no longer there",
+    "milestoneFrom": "From {date}",
+    "publishRewardsInvalid": "The game gives rewards that cannot be published with it. Ask dodi to check the milestones, then try again.",
+    "publishRewardsFailed": "The reward accessories could not be published. Please try again.",
+    "milestoneChooseReward": "Reward for {label}: {reward}. Change",
+    "milestoneRewardsFor": "Rewards for {label}",
+    "milestoneUsedAt": "Also at {label}",
+    "milestoneNoRewardsYet": "You have no reward accessories yet. Upload an accessory with the dodi CLI and \"reward: true\" in its asset.md, then pick it here.",
+    "milestoneSaveFailed": "Could not save the reward. Please try again.",
+    "milestonesLockedWhileBuilding": "Rewards can be changed again once dodi has finished building."
   },
   "friends": {
     "title": "Friends",
@@ -1610,7 +1642,9 @@
     "discoverAdd": "Add {name} to your account",
     "discoverRemove": "Remove {name} from your account",
     "discoverFailed": "Could not load avatars and accessories from Discover.",
-    "discoverActionFailed": "That did not work. Please try again."
+    "discoverActionFailed": "That did not work. Please try again.",
+    "rewardBadge": "Reward",
+    "rewardHint": "Kids get it by playing a game that gives it."
   },
   "join": {
     "title": "Join an account",

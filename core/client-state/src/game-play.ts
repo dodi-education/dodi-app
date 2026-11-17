@@ -16,6 +16,11 @@
  */
 import { gameDebug, gameDebugWarn } from "@dodi/games/debug";
 import {
+  milestoneReachedKeyOf,
+  milestoneResultCommand,
+  type MilestoneState,
+} from "@dodi/games/milestones";
+import {
   EMPTY_SUCCESS_CRITERIA,
   coerceProgressKind,
   coerceSuccessCriteria,
@@ -34,6 +39,7 @@ import type { Game } from "@dodi/types/database";
 import type {
   DodiProgressState,
   DrawingStyle,
+  GameCommand,
   GameGoal,
   GameMetadata,
   GameSaveState,
@@ -44,6 +50,12 @@ import type {
 import type { VaultSession } from "@dodi/vault";
 
 import type { ConnectivityStore } from "./connectivity-store";
+import {
+  declaredMilestonesOf,
+  type GameRewards,
+  type LoadedMilestone,
+  type RewardInfo,
+} from "./game-rewards";
 import type { GameStore } from "./game-store";
 import type { KidStore } from "./kid-store";
 import type { KidActivityInput } from "./kid-activity";
@@ -124,7 +136,12 @@ export interface GamePlayProps {
   drawingStyle: DrawingStyle;
   snapshot?: { id: string; savedState: GameSaveState; gameId: string | null };
   inlineContext?: { title: string; description: string };
+  /** The row's milestone fields, for a game declaring milestones (absent: none). */
+  milestoneSource?: MilestoneSource;
 }
+
+/** What the rewards loader needs of the game row. */
+export type MilestoneSource = Pick<Game, "id" | "milestones" | "is_system" | "publication_requested_at">;
 
 /** Play props of a (decrypted) game row. */
 export function gamePlayPropsFromGame(game: Game): GamePlayProps {
@@ -141,6 +158,16 @@ export function gamePlayPropsFromGame(game: Game): GamePlayProps {
     progressKind: coerceProgressKind(game.progress_kind),
     capabilities: metadata?.capabilities ?? [],
     drawingStyle: metadata?.drawingStyle ?? "picture",
+    ...(declaredMilestonesOf(game)
+      ? {
+          milestoneSource: {
+            id: game.id,
+            milestones: game.milestones,
+            is_system: game.is_system,
+            publication_requested_at: game.publication_requested_at,
+          },
+        }
+      : {}),
   };
 }
 
@@ -190,12 +217,15 @@ export interface GamePlayInfo {
   snapshot?: { id: string; savedState: GameSaveState; gameId: string | null };
   /** Game title/description for snapshot play (`title` then carries the snapshot title). */
   inlineContext?: { title: string; description: string };
+  /** A game declaring milestones (never on snapshot sessions). */
+  milestoneSource?: MilestoneSource;
 }
 
 /** The running sandbox, as far as the session talks to it. */
 export interface PlaySandbox {
   notifySuccess(payload?: { summary?: string; metrics?: MetricsSummary }): void;
   requestSaveState(): void;
+  sendCommand(command: GameCommand): void;
 }
 
 /** The platform view around the session (and the companion seam). */
@@ -216,6 +246,8 @@ export interface GamePlayHost {
   onGameTextRequest(request: string | undefined): void;
   /** The game asked dodi to read a text aloud (`generate_voice` capability declared). */
   onGameVoiceRequest(text: string | undefined): void;
+  /** A reached milestone granted a reward: show the reveal. */
+  onRewardGranted?(reward: RewardInfo): void;
 }
 
 export interface GamePlayDeps {
@@ -225,6 +257,8 @@ export interface GamePlayDeps {
   playSync: Pick<PlaySync, "startPlay" | "recordPlayPatch" | "finalizePlay" | "logGameEvent">;
   /** Fire-and-forget kid activity (snapshot saved / shared). */
   logActivity(input: KidActivityInput): void;
+  /** Milestones and rewards; absent: milestone games show their "update the app" notice. */
+  rewards?: GameRewards;
 }
 
 /** A capture's plaintext blobs, plus the raw full-size image for the flash. */
@@ -263,6 +297,12 @@ export interface GamePlaySession {
   isSaveStatePending(): boolean;
   /** Restore source: the kid's autosave slot for this game (undefined: start fresh). */
   loadAutosave(session: VaultSession): Promise<GameSaveState | undefined>;
+  /**
+   * The milestone states for dodi:init (load before mounting the sandbox,
+   * next to loadAutosave). Undefined for games without milestones and for
+   * snapshot sessions.
+   */
+  loadMilestones(): Promise<MilestoneState[] | undefined>;
   /** Debounced autosave after an interaction (no-op for snapshot sessions). */
   scheduleAutosave(): void;
   /** Reset to a fresh game: forget the last upload and autosave the fresh state. */
@@ -324,6 +364,8 @@ export function createGamePlaySession(
   let latestProgress = 0;
 
   let saveStateResolver: ((state: GameSaveState | null) => void) | null = null;
+  /** The game's milestones as loaded for this play (null: none / not loaded). */
+  let milestones: LoadedMilestone[] | null = null;
 
   let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   let isAutosaveBusy = false;
@@ -476,6 +518,22 @@ export function createGamePlaySession(
     return { ...content, rawSnapshot: raw };
   }
 
+  async function claimMilestone(key: string): Promise<void> {
+    const { kidId, gameId } = game();
+    const reply = (result: Parameters<typeof milestoneResultCommand>[1]): void =>
+      host.sandbox()?.sendCommand(milestoneResultCommand(key, result));
+    if (isSnapshotSession() || !deps.rewards || !milestones) {
+      reply("not_available");
+      return;
+    }
+    const outcome = await deps.rewards.claim({ kidId, gameId, key, milestones });
+    reply(outcome.result);
+    if (outcome.result === "granted" && outcome.reward) {
+      logEvent("milestone_reward_granted", `Milestone reached: ${key}`);
+      host.onRewardGranted?.(outcome.reward);
+    }
+  }
+
   function snapshotTitle(requestedTitle: string | undefined): string {
     const info = game();
     return requestedTitle?.trim() || defaultSnapshotTitle(info.inlineContext?.title ?? info.title);
@@ -553,6 +611,17 @@ export function createGamePlaySession(
         return;
       }
 
+      // A reached milestone: the host decides and answers set_milestone_result.
+      const milestoneKey = milestoneReachedKeyOf(message);
+      if (milestoneKey !== null) {
+        if (!game().capabilities.includes("milestones")) {
+          gameDebugWarn("playview", "milestone_reached ignored: milestones capability not declared");
+          return;
+        }
+        void claimMilestone(milestoneKey);
+        return;
+      }
+
       // Full restorable serialization, in reply to dodi:get_save_state.
       if (message.type === "game:save_state") {
         gameDebug("playview", "Received game:save_state");
@@ -593,6 +662,20 @@ export function createGamePlaySession(
       } catch (error) {
         // Unreadable slot → play fresh; the next autosave overwrites it.
         gameDebugWarn("playview", "autosave restore failed:", error);
+        return undefined;
+      }
+    },
+
+    async loadMilestones() {
+      const info = game();
+      if (info.snapshot || !info.milestoneSource || !deps.rewards) return undefined;
+      try {
+        milestones = await deps.rewards.load(info.milestoneSource, info.kidId);
+        if (!milestones) return undefined;
+        const kid = deps.kids.getState().byId[info.kidId] ?? (await deps.kids.getState().loadOne(info.kidId));
+        return deps.rewards.statesFor(info.gameId, milestones, kid?.unlocked_assets);
+      } catch (error) {
+        gameDebugWarn("playview", "milestones load failed:", error);
         return undefined;
       }
     },

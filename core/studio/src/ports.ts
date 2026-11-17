@@ -8,6 +8,7 @@
 
 import type { RenderGameInput, RenderGameOutput } from "@dodi/ai/game-agent-tools";
 import type { AIProviderId } from "@dodi/types/ai";
+import type { RewardAssetOption } from "@dodi/types/milestones";
 import type { Game } from "@dodi/types/database";
 import type { ErrorLogContext, ErrorLogMeta } from "@dodi/types/error-logs";
 import type { UsageReport } from "@dodi/types/usage";
@@ -114,7 +115,17 @@ export interface StudioPorts {
   games: GameCache;
   /** Absent ⇒ builds are not resumable on this client. */
   checkpoints?: CheckpointStore;
+  /**
+   * The family's reward accessories the build agent may attach to milestones
+   * (already marked as rewards; the studio never changes an asset). Absent ⇒
+   * milestones without rewards only.
+   */
+  rewardAssets?: RewardAssetsPort;
   now?: () => number;
+}
+
+export interface RewardAssetsPort {
+  list(): Promise<RewardAssetOption[]>;
 }
 
 /** The game cache as the studio editor uses it (the web `useGameStore`). */

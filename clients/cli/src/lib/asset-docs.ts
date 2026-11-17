@@ -26,6 +26,19 @@ machine and stored in the family's encrypted library. Needs the "assets" scope.
    512 px, under 1 MB) in the folder for the Discover card. \`dodi assets
    status <folder>\` shows the review state.
 
+## Reward accessories
+An accessory a game gives as a milestone reward (an Advent calendar door, a
+level) has \`reward: true\` in asset.md, and optionally translated names:
+  reward: true
+  names: { de: Nikolausmütze }
+Kids can't pick a reward in the Look panel until a game unlocks it for them.
+The Game Studio offers only reward accessories as milestone rewards.
+Publishing the game from the app publishes its rewards too. To replace a
+published reward's file later (say a stand-in), \`dodi assets push\` then
+\`dodi assets publish\`: it stays hidden from the Discover list and keeps its
+published id, so the game needs no new publication, but it goes back to
+review and its doors give nothing until it is approved again.
+
 ## Shared rules
 - glTF axes: Y up, the character faces +Z, feet on y = 0, about 1 unit tall.
 - Flat colours, no baked lighting: the app adds toon shading and outlines.

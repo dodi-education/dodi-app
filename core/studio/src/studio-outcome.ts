@@ -28,6 +28,7 @@ export function gameAfterBuild(game: StudioGame, outcome: BuiltOutcome): StudioG
     codeBundle: code,
     markdown: result.markdown,
     capabilities,
+    milestones: result.milestones ?? null,
     // Adopt the server's new version head (a build persist appends a version)
     // and the freshly persisted list preview, if any.
     ...(savedRow

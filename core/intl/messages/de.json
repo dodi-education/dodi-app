@@ -527,6 +527,14 @@
       "pirouette": "Pirouette",
       "backflip": "Rückwärtssalto",
       "wave": "Winken"
+    },
+    "slots": {
+      "socket_head_top": "Auf dem Kopf",
+      "socket_eyes": "Augen",
+      "socket_ears": "Ohren",
+      "socket_neck": "Hals",
+      "socket_back": "Rücken",
+      "other": "Mehr"
     }
   },
   "memory": {
@@ -633,7 +641,17 @@
     "noThinkingModel": "Bitte einen Erwachsenen, in den Einstellungen ein Denkmodell einzurichten, damit dodi schreiben kann.",
     "textGenerationFailed": "dodi konnte das gerade nicht schreiben. Versuch es nochmal.",
     "snapshotSaveFailed": "Der Knipser konnte nicht gespeichert werden.",
-    "snapshotShareFailed": "Der Knipser konnte nicht geteilt werden."
+    "snapshotShareFailed": "Der Knipser konnte nicht geteilt werden.",
+    "rewardTitle": "Du hast etwas gewonnen!",
+    "rewardBody": "{name} gehört jetzt dir.",
+    "rewardWear": "Anziehen",
+    "rewardLater": "Später",
+    "rewardWearing": "Wird angezogen…",
+    "rewardWearFailed": "Das hat nicht geklappt. Du kannst es im Spielplatz anziehen.",
+    "rewardDialogLabel": "Neues Accessoire: {name}",
+    "homeMilestoneTitle": "Ein Türchen wartet",
+    "homeMilestoneBody": "{label} in {game} kann geöffnet werden.",
+    "homeMilestoneOpen": "{game} öffnen"
   },
   "tags": {
     "alphabet": "Alphabet",
@@ -1103,7 +1121,21 @@
     "otherBuildRunning": "dodi baut gerade ein anderes Spiel. Warte, bis es fertig ist, und versuche es dann erneut.",
     "resumeBuildNotice": "dodis letzter Build dieses Spiels wurde unterbrochen. Dort weitermachen, wo er aufgehört hat?",
     "resumeBuild": "Weiterbauen",
-    "discardResumableBuild": "Verwerfen"
+    "discardResumableBuild": "Verwerfen",
+    "milestonesTitle": "Meilensteine",
+    "milestonesHint": "Wähle aus, was jeder Meilenstein schenkt. Zum Hinzufügen, Entfernen oder Umdatieren frag dodi im Chat. Ein Spiel, das schon auf Discover ist, ändert sich dort erst, wenn du es erneut veröffentlichst.",
+    "milestoneAlways": "Jeden Tag",
+    "milestoneNoReward": "Keine Belohnung",
+    "milestoneRewardMissing": "Accessoire nicht mehr vorhanden",
+    "milestoneFrom": "Ab {date}",
+    "publishRewardsInvalid": "Das Spiel verschenkt Belohnungen, die nicht mit ihm veröffentlicht werden können. Bitte dodi, die Meilensteine zu prüfen, und versuche es dann erneut.",
+    "publishRewardsFailed": "Die Belohnungs-Accessoires konnten nicht veröffentlicht werden. Bitte versuche es erneut.",
+    "milestoneChooseReward": "Belohnung für {label}: {reward}. Ändern",
+    "milestoneRewardsFor": "Belohnungen für {label}",
+    "milestoneUsedAt": "Auch bei {label}",
+    "milestoneNoRewardsYet": "Du hast noch keine Belohnungs-Accessoires. Lade ein Accessoire mit der dodi CLI und \"reward: true\" in seiner asset.md hoch, dann kannst du es hier auswählen.",
+    "milestoneSaveFailed": "Die Belohnung konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "milestonesLockedWhileBuilding": "Belohnungen lassen sich wieder ändern, sobald dodi fertig gebaut hat."
   },
   "friends": {
     "title": "Freunde",
@@ -1610,7 +1642,9 @@
     "discoverAdd": "{name} zu deinem Konto hinzufügen",
     "discoverRemove": "{name} aus deinem Konto entfernen",
     "discoverFailed": "Avatare und Accessoires aus Entdecken konnten nicht geladen werden.",
-    "discoverActionFailed": "Das hat nicht geklappt. Bitte versuche es noch einmal."
+    "discoverActionFailed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+    "rewardBadge": "Belohnung",
+    "rewardHint": "Kinder bekommen es, wenn sie ein Spiel spielen, das es verschenkt."
   },
   "join": {
     "title": "Einem Konto beitreten",

@@ -14,12 +14,15 @@
  * then the second submit posts. Clients render the dialog and map the typed
  * errors to copy.
  */
-import type { Game, GameTranslation } from "@dodi/types/database";
+import type { Game, GameTranslation, Json } from "@dodi/types/database";
+import { parseMilestones, type Milestones } from "@dodi/games/milestones";
 import { hasTranslationsBlock } from "@dodi/games/translations";
 import { toPublicationContent } from "@dodi/vault/game-crypto";
 import type { VaultSession } from "@dodi/vault";
 
 import type { AccountStore } from "./account-store";
+import type { AssetPublicationStatus, AssetPublicationStore } from "./character-asset-publication";
+import type { CharacterAssetStore } from "./character-asset-store";
 import type { GameCrypto, GameStore } from "./game-store";
 import type { PlatformApi } from "./platform";
 import type { VaultStore } from "./vault-store";
@@ -59,6 +62,11 @@ export interface PublicationDeps {
   gameCrypto: GameCrypto;
   vault: VaultStore;
   account: AccountStore;
+  /** For games whose milestones give rewards: the family's assets and their Discover submissions. */
+  rewardAssets?: {
+    characterAssets: CharacterAssetStore;
+    assetPublications: AssetPublicationStore;
+  };
 }
 
 // ── Status derivations ───────────────────────────────────────────────────────
@@ -250,6 +258,9 @@ export const PUBLISH_SUBMIT_ERROR_KEYS: Record<string, string> = {
   publication_limit_reached: "publishLimitReached",
   publication_hard_rejected: "publishHardBlocked",
   publication_translations_incomplete: "publishTranslationsIncomplete",
+  publication_milestones_invalid: "publishRewardsInvalid",
+  publication_rewards_invalid: "publishRewardsInvalid",
+  publication_rewards_failed: "publishRewardsFailed",
 };
 
 /**
@@ -480,16 +491,79 @@ export async function preparePublicationReview(
 }
 
 /**
+ * Whether a reward accessory must be (re)submitted: never submitted, not as a
+ * reward, rejected, or its file changed since. An unchanged live or pending
+ * one is left alone, since a resubmit takes it offline until approved again.
+ */
+export function needsRewardSubmit(
+  status: AssetPublicationStatus | null,
+  assetUpdatedAt: string,
+): boolean {
+  if (!status || status.is_reward !== true || status.state === "rejected") return true;
+  return assetUpdatedAt !== "" && assetUpdatedAt > status.submitted_at;
+}
+
+/**
+ * Publish the reward accessories a game's milestones name, then answer the
+ * milestones as the platform takes them: reward ids pointing at the published
+ * copies. A reward whose accessory no longer exists is dropped (its milestone
+ * still opens). No milestones: undefined.
+ */
+export async function publishMilestoneRewards(
+  deps: Pick<PublicationDeps, "rewardAssets">,
+  game: Pick<Game, "milestones">,
+): Promise<Milestones | undefined> {
+  const declared = parseMilestones(game.milestones);
+  if (!declared) return undefined;
+  const rewardIds = [...new Set(declared.items.flatMap((m) => (m.reward ? [m.reward] : [])))];
+  if (rewardIds.length === 0) return declared;
+  if (!deps.rewardAssets) throw new PublicationRequestError("submit-rejected", "publication_rewards_failed");
+  const { characterAssets, assetPublications } = deps.rewardAssets;
+
+  const assets = await characterAssets.getState().load(true);
+  const published = new Map<string, string>();
+  for (const id of rewardIds) {
+    const asset = assets.find((a) => a.id === id && a.kind === "accessory" && !a.isShared);
+    if (!asset) continue;
+    try {
+      let status = await assetPublications.getState().load(id, true);
+      if (needsRewardSubmit(status, asset.updatedAt)) {
+        status = await assetPublications.getState().submit(id, {
+          name: asset.name,
+          description: asset.meta.description ?? "",
+          isReward: true,
+          ...(asset.meta.nameTranslations ? { nameTranslations: asset.meta.nameTranslations } : {}),
+        });
+      }
+      if (status) published.set(id, status.id);
+    } catch {
+      throw new PublicationRequestError("submit-rejected", "publication_rewards_failed");
+    }
+  }
+  return {
+    v: 1,
+    items: declared.items.map((m) => {
+      if (!m.reward) return m;
+      const publishedId = published.get(m.reward);
+      const { reward: _own, ...rest } = m;
+      return publishedId ? { ...rest, reward: publishedId } : rest;
+    }),
+  };
+}
+
+/**
  * Stage 2: post the plaintext disclosure (the decrypted game, the translated
  * bundle and the possibly edited listings). The platform forks it into the
- * public copy. Resolves that copy.
+ * public copy. A game with reward milestones publishes its reward accessories
+ * first. Resolves that copy.
  */
 export async function postPublication(
-  deps: Pick<PublicationDeps, "api">,
+  deps: Pick<PublicationDeps, "api" | "rewardAssets">,
   gameId: string,
   game: Game,
   review: PublicationTranslationResult,
 ): Promise<Game> {
+  const milestones = await publishMilestoneRewards(deps, game);
   const res = await deps.api.request(`/api/games/${gameId}/publication`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -497,6 +571,7 @@ export async function postPublication(
       ...toPublicationContent(game),
       codeBundle: review.codeBundle,
       translations: review.translations,
+      ...(milestones ? { milestones: milestones as unknown as Json } : {}),
     }),
   });
   if (!res.ok) {

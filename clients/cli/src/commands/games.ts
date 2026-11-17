@@ -13,6 +13,7 @@ import { postPublication, PublicationRequestError } from "@dodi/client-state/gam
 import { translateGameForPublication } from "@dodi/client-state/publication-translation";
 import { MissingTranslationsError } from "@dodi/client-state/game-publication";
 import { NoThinkingModelError } from "@dodi/client-state/resolve-execution";
+import { parseMilestones } from "@dodi/games/milestones";
 import type { Game } from "@dodi/types/database";
 import type { SuccessCriteria } from "@dodi/types/success";
 import { decryptGame, encryptGameFields } from "@dodi/vault";
@@ -64,6 +65,15 @@ export async function listGames(conn: Connection) {
     });
 }
 
+/** The game's milestones in the game.md shape (available_on), or undefined. */
+function milestonesOf(game: Game): GameMeta["milestones"] {
+  const declared = parseMilestones(game.milestones);
+  if (!declared) return undefined;
+  return declared.items.map(({ availableOn, ...rest }) =>
+    (availableOn ? { ...rest, available_on: availableOn } : rest) as never,
+  );
+}
+
 function metaFromGame(game: Game, sharing: { family: boolean; kidIds: string[] } | undefined): GameMeta {
   const metadata = (game.metadata ?? {}) as Record<string, unknown>;
   const criteria = game.success_criteria as unknown as SuccessCriteria | null;
@@ -83,6 +93,7 @@ function metaFromGame(game: Game, sharing: { family: boolean; kidIds: string[] }
     learning_goal: game.learning_goal ?? "",
     success_definition: game.success_definition ?? "",
     ...(criteria && criteria.conditions?.length ? { success_criteria: criteria } : {}),
+    ...(milestonesOf(game) ? { milestones: milestonesOf(game) } : {}),
     game_id: game.id,
   };
 }
@@ -181,6 +192,13 @@ export async function publishGame(conn: Connection, gameId: string) {
     const publication = await postPublication({ api: conn.client }, gameId, game, { ...review, codeBundle: game.code_bundle });
     return { gameId, publicationId: publication.id, status: "submitted", languages: Object.keys(review.translations) };
   } catch (error) {
+    if (error instanceof PublicationRequestError && error.serverError === "publication_rewards_failed") {
+      throw new CliError(
+        "This game's milestones give reward accessories",
+        EXIT.error,
+        "Publish it from the dodi app, which publishes the reward accessories together with the game.",
+      );
+    }
     if (error instanceof PublicationRequestError && /handle/i.test(error.message + String(error.serverError ?? ""))) {
       throw new CliError("The family has no public publication name yet", EXIT.error, "The parent picks one once when publishing a game in the dodi app.");
     }

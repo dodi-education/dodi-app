@@ -22,6 +22,7 @@ import { z } from "zod/v4";
 import type { GameScreenshotServiceSettings } from "@dodi/types/database";
 
 import { GameCommandSchema } from "./bridge-protocol";
+import { MAX_MILESTONES, MilestoneStateSchema } from "./milestones";
 import { STAGE } from "./stage";
 
 export const SCREENSHOT_CONTRACT_VERSION = 1;
@@ -89,6 +90,12 @@ export const ScreenshotRequestSchema = z.object({
   /** Pause after `game:ready` before the opening-screen frame. */
   settleMs: z.number().int().min(0).max(SCREENSHOT_LIMITS.MAX_SETTLE_MS).optional(),
   steps: z.array(ScreenshotStepSchema).max(SCREENSHOT_LIMITS.MAX_STEPS).optional(),
+  /**
+   * Delivered in `dodi:init` for a game declaring milestones (simulated: all
+   * available, none claimed), so the check does not see dead doors or the
+   * "update the app" notice.
+   */
+  milestones: z.array(MilestoneStateSchema).max(MAX_MILESTONES).optional(),
 });
 
 const IMAGE_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;

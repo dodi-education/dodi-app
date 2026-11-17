@@ -94,7 +94,7 @@ function Figure({ state, alt, onPress, pressLabel }: FigureProps) {
   // Unknown (null) until the account has loaded: wait for it, don't guess.
   const is3dEnabled = useAccountStore(is3dPreferenceOf);
   const loadAccount = useAccountStore((s) => s.load);
-  const { look } = useActiveCompanion();
+  const { kid, look } = useActiveCompanion();
   const character = useCharacterStage(is3dEnabled !== false, look.model);
   const mode = useFigureMode(is3dEnabled, character.load);
   const isSpeaking = useDodiSessionStore((s) => s.dodiSpeaking);
@@ -123,6 +123,7 @@ function Figure({ state, alt, onPress, pressLabel }: FigureProps) {
           stage={mode === "3d" ? character.stage : null}
           model={character.model}
           look={look}
+          unlockedAssets={kid?.unlocked_assets}
           onFailed={character.fail}
           state={state}
           isThinking={isThinking}

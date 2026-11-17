@@ -19,6 +19,10 @@ export function gameFlowDeps(): PublicationDeps {
     gameCrypto: clientState.gameCrypto,
     vault: clientState.vault,
     account: clientState.account,
+    rewardAssets: {
+      characterAssets: clientState.characterAssets,
+      assetPublications: clientState.assetPublications,
+    },
   };
 }
 

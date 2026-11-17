@@ -637,14 +637,22 @@ features:
       - "clients/web/src/components/kid/playground/look-panel.tsx"
       - "clients/web/src/components/kid/playground/tricks-panel.tsx"
       - "clients/web/src/components/kid/playground/companion-switcher.tsx"
+      - "clients/web/src/lib/character/accessory-thumbnails.ts"
     mobile_paths:
       - "clients/mobile/src/components/kid/playground/playground.tsx"
       - "clients/mobile/src/components/kid/playground/look-panel.tsx"
       - "clients/mobile/src/components/kid/playground/tricks-panel.tsx"
       - "clients/mobile/src/components/kid/playground/companion-switcher.tsx"
+      - "clients/mobile/src/adapters/accessory-thumbnails.ts"
     notes: >-
       The tools open as a bottom panel at phone width on both clients; Android's
-      back button closes it on the app (the web's Escape).
+      back button closes it on the app (the web's Escape). Colours are picked one part at a
+      time (part tabs with a colour dot, one swatch grid). Accessories are
+      picture tiles grouped by slot, drawn on the device from each item's 3D
+      file (web: a detached canvas, app: a headless expo-gl context; a tile
+      falls back to the name when it can't be drawn); reward accessories show
+      only once this kid unlocked them. The app's picture rendering has not
+      been run on a device yet.
 
   - id: kid.custom-tricks
     area: kid
@@ -654,6 +662,46 @@ features:
     core: [client-state, character, ai]
     web_paths: ["clients/web/src/components/kid/playground/teach-trick-panel.tsx"]
     mobile_paths: ["clients/mobile/src/components/kid/playground/teach-trick-panel.tsx"]
+
+  - id: kid.game-rewards
+    area: kid
+    title: Game milestones and reward accessories (Advent calendar doors, levels), granted into the kid's sealed unlocked set
+    web: done
+    mobile: done
+    core: [games, client-state, vault, character, ui-recipes]
+    web_paths:
+      - "clients/web/src/components/games/reward-reveal.tsx"
+      - "clients/web/src/components/games/game-play-view.tsx"
+    mobile_paths:
+      - "clients/mobile/src/components/kid-games/reward-reveal.tsx"
+      - "clients/mobile/src/components/kid-games/game-play-view.tsx"
+    notes: >-
+      The host decides: the game reports milestone_reached, the host checks the
+      date (server release for Discover games, then the device's local date)
+      and grants the reward into kids.unlocked_assets_enc. While the reveal
+      shows, the companion on screen tries the item on. The Studio stage, the
+      parent's Discover preview and the public game page run milestones in
+      preview mode (nothing granted). The "door to open today" card on kid
+      home is not built yet. Mobile shows no companion beside a running game,
+      so the try-on there is only visible back on home.
+
+  - id: parent.studio-milestones
+    area: parent
+    title: Game Studio milestones with reward accessories (the agent attaches them; the parent sees and switches each milestone's reward in settings)
+    web: done
+    mobile: done
+    core: [ai, studio, games]
+    web_paths: ["clients/web/src/components/parent/games/milestone-rewards.tsx"]
+    mobile_paths: ["clients/mobile/src/components/studio/milestone-rewards.tsx"]
+    notes: >-
+      Accessories become rewards at upload (dodi CLI, `reward: true` in
+      asset.md); the Studio only offers those and never changes an asset. The
+      settings list every milestone with its date and reward; tapping the
+      reward opens picture tiles of the family's reward accessories (and "No
+      reward"), saved sealed on pick, locked while a build runs. Milestone
+      keys and dates are the game's own and change through the chat.
+      Publishing the game publishes its reward accessories as hidden Discover
+      rewards.
 
   - id: companions.custom-assets
     area: kid

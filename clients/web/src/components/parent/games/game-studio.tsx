@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { GameStage } from "@/components/games/game-stage";
+import { MilestoneRewards } from "@/components/parent/games/milestone-rewards";
 import type { GameSandboxHandle } from "@/components/games/game-sandbox";
 import { RequiredMark } from "@/components/parent/rows";
 import { Icon, type IconName } from "@/components/shared/icon";
@@ -22,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { STAGE } from "@/lib/games/stage";
+import { previewMilestoneStates } from "@dodi/games/milestones";
 import { extractTranslations, hasTranslationsBlock } from "@dodi/games/translations";
 import { normalizeLocale } from "@dodi/intl/locales";
 import { locales } from "@/i18n/config";
@@ -1950,6 +1952,9 @@ export function GameStudio({ initialGame, initialView }: GameStudioProps) {
                   gameId={game.id ?? "preview"}
                   codeBundle={game.codeBundle}
                   locale={previewLocale}
+                  // Every door open, nothing granted: the builder sees the whole game.
+                  milestones={previewMilestoneStates(game.milestones)}
+                  isMilestonePreview
                   reserved={STAGE.reservedStudio}
                   sandboxRef={sandboxRef}
                 />
@@ -2012,6 +2017,16 @@ export function GameStudio({ initialGame, initialView }: GameStudioProps) {
                 listingSourceLocale={listingSourceLocale}
                 t={t}
               />
+            )}
+            {view === "settings" && game.milestones && (
+              <div className={cn(studioSettings.form, studioSettings.webForm, "pt-0 md:pt-0")}>
+                <MilestoneRewards
+                  gameId={game.id}
+                  milestones={game.milestones}
+                  isLocked={thinking}
+                  onChange={(milestones) => setField("milestones", milestones)}
+                />
+              </div>
             )}
           </div>
         </div>

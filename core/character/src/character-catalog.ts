@@ -19,6 +19,8 @@ export interface CustomizablePart {
   material: string;
   /** Message key under `playground.parts`. */
   labelKey: string;
+  /** The material's own base colour in the model's file (#rrggbb): what shows until the kid picks one. */
+  defaultBase?: string;
 }
 
 /** A hand-made trick every companion of the model knows. */
@@ -72,9 +74,10 @@ export const CHARACTER_MODELS: Record<CharacterModelId, CharacterModel> = {
       mouth: ["smile", "neutral", "frown"],
     },
     customizable: [
-      { material: "skin", labelKey: "skin" },
-      { material: "suit", labelKey: "suit" },
-      { material: "beak", labelKey: "beak" },
+      // defaultBase: characters/blender/build_dodi.py PALETTE.
+      { material: "skin", labelKey: "skin", defaultBase: "#78b4d8" },
+      { material: "suit", labelKey: "suit", defaultBase: "#fbfcfd" },
+      { material: "beak", labelKey: "beak", defaultBase: "#6c84a8" },
     ],
     tricks: [
       { id: "pirouette", labelKey: "pirouette", script: PIROUETTE },
@@ -220,4 +223,36 @@ export function accessorySocketOf(
   if (isAccessoryName(ref)) return ACCESSORIES[ref].socket;
   const id = customAssetIdOf(ref);
   return id === null ? null : (customSockets?.get(id) ?? null);
+}
+
+/** The sockets in the Look panel's order, top of the head down to the back. */
+export const ACCESSORY_SOCKETS = [
+  "socket_head_top",
+  "socket_eyes",
+  "socket_ears",
+  "socket_neck",
+  "socket_back",
+] as const;
+export type AccessorySocket = (typeof ACCESSORY_SOCKETS)[number];
+
+/**
+ * Items grouped by socket in ACCESSORY_SOCKETS order (only sockets that have
+ * items), then one group for items on an unknown socket (`socket: null`).
+ * Order inside a group is kept.
+ */
+export function accessoriesBySocket<T>(
+  items: readonly T[],
+  socketOf: (item: T) => string | null,
+): { socket: AccessorySocket | null; items: T[] }[] {
+  const groups = new Map<AccessorySocket | null, T[]>();
+  for (const item of items) {
+    const raw = socketOf(item);
+    const socket = (ACCESSORY_SOCKETS as readonly string[]).includes(raw ?? "") ? (raw as AccessorySocket) : null;
+    const group = groups.get(socket) ?? [];
+    group.push(item);
+    groups.set(socket, group);
+  }
+  return [...ACCESSORY_SOCKETS, null]
+    .filter((socket) => groups.has(socket))
+    .map((socket) => ({ socket, items: groups.get(socket)! }));
 }

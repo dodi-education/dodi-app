@@ -79,6 +79,8 @@ export async function POST(
       description: parsed.data.description,
       glbBase64: parsed.data.glbBase64,
       previewImage: parsed.data.previewImage,
+      isReward: parsed.data.isReward,
+      nameTranslations: parsed.data.nameTranslations,
     });
     return NextResponse.json({ publication }, { status: 201 });
   } catch (error) {

@@ -21,6 +21,7 @@ import {
   type GameSandboxHandle,
   type SandboxHostEvents,
 } from "@dodi/games/sandbox-host";
+import type { MilestoneState } from "@dodi/games/milestones";
 import type { GameGoal, GameSaveState } from "@dodi/types/games";
 
 export type { GameProgressUpdate, GameSandboxHandle } from "@dodi/games/sandbox-host";
@@ -34,6 +35,10 @@ interface GameSandboxProps extends SandboxHostEvents {
   savedState?: GameSaveState;
   /** Viewer locale delivered to the game on init (resolved by `dodi.translate`). */
   locale?: string;
+  /** Milestone states delivered on init (games declaring milestones). */
+  milestones?: MilestoneState[];
+  /** Grant nothing: answer every reached milestone with `preview` (studio, previews). */
+  isMilestonePreview?: boolean;
 }
 
 /** The only document the WebView may show: the one we hand it. */
@@ -42,16 +47,28 @@ function isInitialDocument(request: ShouldStartLoadRequest): boolean {
 }
 
 export const GameSandbox = forwardRef<GameSandboxHandle, GameSandboxProps>(function GameSandbox(
-  { gameId, codeBundle, goal, savedState, locale, onMessage, onStateChange, onCommandResult, onProgress },
+  {
+    gameId,
+    codeBundle,
+    goal,
+    savedState,
+    locale,
+    milestones,
+    isMilestonePreview,
+    onMessage,
+    onStateChange,
+    onCommandResult,
+    onProgress,
+  },
   ref,
 ) {
   const webViewRef = useRef<WebView>(null);
   const source = useMemo(() => ({ html: buildSandboxSrcDoc(codeBundle) }), [codeBundle]);
   // Read inside the host at send/receive time, so identity changes never re-init the game.
-  const initRef = useRef({ goal, savedState, locale });
+  const initRef = useRef({ goal, savedState, locale, milestones, isMilestonePreview });
   const eventsRef = useRef<SandboxHostEvents>({ onMessage, onStateChange, onCommandResult, onProgress });
   useEffect(() => {
-    initRef.current = { goal, savedState, locale };
+    initRef.current = { goal, savedState, locale, milestones, isMilestonePreview };
     eventsRef.current = { onMessage, onStateChange, onCommandResult, onProgress };
   });
 

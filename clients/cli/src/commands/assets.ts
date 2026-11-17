@@ -2,7 +2,8 @@
  * dodi assets new | check | push | list | pull
  *
  * A custom companion avatar or accessory is a folder:
- *   asset.md   front matter { kind, name, description, asset_id } + notes
+ *   asset.md   front matter { kind, name, description, asset_id, reward?, names? } + notes
+ *              (reward: true marks an accessory a game can give; names: translated names by locale)
  *   asset.glb  the glTF binary (see `dodi docs assets`)
  * `check` runs the same validator the apps use (@dodi/character); `push`
  * seals name, metadata and the GLB under the family vault and uploads them.
@@ -37,6 +38,10 @@ interface AssetMeta {
   name: string;
   description: string;
   asset_id?: string;
+  /** A reward accessory: kids get it only by reaching a game milestone. */
+  reward?: boolean;
+  /** Translated names by locale, e.g. { de: "Nikolausmütze" }. */
+  names?: Record<string, string>;
 }
 
 interface AssetRow {
@@ -70,6 +75,24 @@ async function readAssetFolder(dirInput: string): Promise<{ dir: string; meta: A
   if (typeof raw.name !== "string" || !raw.name.trim() || raw.name.length > 80) {
     throw new CliError(`${ASSET_META_FILE}: "name" is required (max 80 characters)`, EXIT.usage);
   }
+  if (raw.reward !== undefined && raw.reward !== true && raw.reward !== false) {
+    throw new CliError(`${ASSET_META_FILE}: "reward" must be true or false`, EXIT.usage);
+  }
+  if (raw.reward === true && raw.kind !== "accessory") {
+    throw new CliError(`${ASSET_META_FILE}: only an accessory can be a reward`, EXIT.usage);
+  }
+  const names: Record<string, string> = {};
+  if (raw.names !== undefined) {
+    if (typeof raw.names !== "object" || raw.names === null || Array.isArray(raw.names)) {
+      throw new CliError(`${ASSET_META_FILE}: "names" must map locales to names, e.g. names: { de: Nikolausmütze }`, EXIT.usage);
+    }
+    for (const [locale, name] of Object.entries(raw.names)) {
+      if (!/^[a-z]{2}(-[A-Z]{2})?$/.test(locale) || typeof name !== "string" || !name.trim() || name.length > 80) {
+        throw new CliError(`${ASSET_META_FILE}: names.${locale} must be a name of at most 80 characters`, EXIT.usage);
+      }
+      names[locale] = name.trim();
+    }
+  }
   let glb: Uint8Array;
   try {
     glb = new Uint8Array(await readFile(path.join(dir, ASSET_FILE)));
@@ -83,6 +106,8 @@ async function readAssetFolder(dirInput: string): Promise<{ dir: string; meta: A
       name: raw.name.trim(),
       description: typeof raw.description === "string" ? raw.description : "",
       ...(typeof raw.asset_id === "string" && raw.asset_id ? { asset_id: raw.asset_id } : {}),
+      ...(raw.reward === true ? { reward: true } : {}),
+      ...(Object.keys(names).length > 0 ? { names } : {}),
     },
     notes: split?.body ?? "",
     glb,
@@ -126,6 +151,9 @@ export async function pushAsset(conn: Connection, dirInput: string) {
     v: 1,
     ...(asset.meta.description ? { description: asset.meta.description } : {}),
     ...(report.info.socket ? { socket: report.info.socket } : {}),
+    // Sealed with the asset: the server never learns that it is a reward.
+    ...(asset.meta.reward ? { isReward: true } : {}),
+    ...(asset.meta.names ? { nameTranslations: asset.meta.names } : {}),
   };
   const sealed = {
     name_enc: conn.vault.encryptField(asset.meta.name),
@@ -199,10 +227,24 @@ export async function publishAsset(conn: Connection, dirInput: string) {
           description: asset.meta.description,
           glbBase64: pushed,
           previewImage: await readPreview(asset.dir),
+          // A reward stays a hidden reward with the same published id, so the
+          // games that give it keep pointing at it; only it goes back to review.
+          ...(asset.meta.reward ? { isReward: true } : {}),
+          ...(asset.meta.names ? { nameTranslations: asset.meta.names } : {}),
         },
       },
     );
-    return { assetId: asset.meta.asset_id, ...publication };
+    return {
+      assetId: asset.meta.asset_id,
+      ...publication,
+      ...(asset.meta.reward
+        ? {
+            note:
+              "Published as a reward: hidden from the Discover list, given by games whose milestones name it. " +
+              "Until it is approved again, its doors give nothing.",
+          }
+        : {}),
+    };
   } catch (error) {
     if (error instanceof CliError && /handle_required/.test(error.message)) {
       throw new CliError(

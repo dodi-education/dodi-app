@@ -5,6 +5,7 @@
  * platform's telemetry endpoints. The build logic itself lives in core.
  */
 
+import { rewardAssetOptions } from "@dodi/client-state/character-asset-store";
 import { createTelemetry } from "@dodi/client-state/telemetry";
 import type { StudioEditorPorts, StudioPorts, StudioTelemetry } from "@dodi/studio/ports";
 import { createScreenshotService } from "@dodi/studio/screenshot-service";
@@ -62,6 +63,9 @@ export function createWebStudioPorts(): StudioPorts {
       patchLocal: (gameId, patch) => useGameStore.getState().patchLocal(gameId, patch),
     },
     checkpoints: browserCheckpointStore(),
+    rewardAssets: {
+      list: async () => rewardAssetOptions(await clientState.characterAssets.getState().load()),
+    },
   };
 }
 

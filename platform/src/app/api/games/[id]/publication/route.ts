@@ -35,6 +35,9 @@ const SubmitPublicationSchema = z.object({
   successDefinition: z.string().max(2_000),
   successCriteria: z.record(z.string(), z.unknown()),
   previewImage: z.string().max(1_500_000).nullable(),
+  // Declared milestones, reward ids pointing at this publisher's published
+  // reward accessories (the service checks shape and ownership).
+  milestones: z.record(z.string(), z.unknown()).optional(),
   // Per-locale listing content. Schema-optional so a stale client gets the
   // named `publication_translations_incomplete` service error (with parent
   // copy) instead of an opaque zod 400; the service enforces full coverage.
@@ -116,6 +119,7 @@ export async function POST(
       content: {
         ...parsed.data,
         successCriteria: parsed.data.successCriteria as Json,
+        milestones: parsed.data.milestones as Json | undefined,
       },
     });
     // Operator heads-up; fire-and-forget (never affects the response).

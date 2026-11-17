@@ -19,6 +19,13 @@ export const SubmitAssetPublicationSchema = z.object({
     .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/)
     .nullable()
     .default(null),
+  /** Publish as a game reward (accessories only): hidden from the Discover list. */
+  isReward: z.boolean().optional(),
+  /** Translated names by locale, e.g. { de: "Nikolausmütze" }. */
+  nameTranslations: z
+    .record(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/), z.string().trim().min(1).max(80))
+    .refine((names) => Object.keys(names).length <= 20)
+    .optional(),
 });
 
 const STATUS: Record<AssetPublicationError["code"], number> = {

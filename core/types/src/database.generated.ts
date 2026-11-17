@@ -530,6 +530,10 @@ export interface Games {
   markdown: Generated<string>;
   metadata: Generated<Json>;
   /**
+   * jsonb holding an enc:v1: STRING scalar for private games (sealed Milestones JSON); a plain object { v, items: [{ key, label, reward, availableOn }] } for system games and publication copies. Server cannot decrypt the private form.
+   */
+  milestones: Generated<Json>;
+  /**
    * E2EE enc:v1: JSON envelope of the studio Plan step (plan summary, accepted flag, sketch/photo), sealed under the account VMK. Non-NULL = the game is still being planned; cleared when the settings are saved. Server cannot decrypt.
    */
   plan_enc: string | null;
@@ -723,6 +727,10 @@ export interface Kids {
   outgoing_friend_requests_require_parent_approval: Generated<boolean>;
   parent_notes: string | null;
   social_id: string;
+  /**
+   * enc:v1 sealed JSON UnlockedAssets. NULL = none. Never jsonb.
+   */
+  unlocked_assets_enc: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -816,8 +824,16 @@ export interface PublishedCharacterAssets {
    */
   glb_base64: string;
   id: Generated<string>;
+  /**
+   * Published as a game reward: hidden from the Discover list and not addable; kids unlock it by reaching a milestone of a game by the same publisher.
+   */
+  is_reward: Generated<boolean>;
   kind: "avatar" | "accessory";
   name: string;
+  /**
+   * Translated names by locale, e.g. {"de": "Nikolausmütze"}. name is the fallback.
+   */
+  name_translations: Generated<Json>;
   /**
    * Optional picture for the Discover card (data: URL).
    */

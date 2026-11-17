@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { GameStage } from "@/components/games/game-stage";
+import { localDateOf, parseMilestones, previewMilestoneStates } from "@dodi/games/milestones";
 import { FeedbackDialog } from "@/components/parent/feedback-dialog";
 import { CodeViewer } from "@/components/parent/games/code-viewer";
 import {
@@ -133,6 +134,9 @@ export function GamePreview({
                 gameId={detail.id}
                 codeBundle={detail.code_bundle}
                 locale={locale}
+                // Doors by today's date; a parent's preview never grants anything.
+                milestones={previewMilestoneStates(parseMilestones(detail.milestones), localDateOf(new Date()))}
+                isMilestonePreview
                 reserved={STAGE.reservedStudio}
               />
             </div>

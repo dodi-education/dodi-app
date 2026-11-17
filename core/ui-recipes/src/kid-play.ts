@@ -246,3 +246,36 @@ export const parentSnapshotRow = {
   importTile: "h-18 w-18 shrink-0 items-center justify-center rounded-lg bg-primary-soft",
   webImportTile: "flex text-primary",
 } as const;
+
+/**
+ * The reward reveal over a running game (web: components/games/reward-reveal,
+ * app: components/kid-games/reward-reveal): while it shows, the companion on
+ * screen tries the new accessory on; the card names it and offers "Put it on"
+ * and "Later". Touch targets 44px and up.
+ */
+export const rewardReveal = {
+  backdrop: "absolute inset-0 z-40 items-center justify-center bg-dodi-900/40 p-4",
+  webBackdrop: "flex animate-in fade-in duration-200 motion-reduce:animate-none",
+  card: "w-full max-w-sm items-center gap-3 rounded-3xl border border-dodi-200 bg-white p-5",
+  webCard: "flex flex-col shadow-lg animate-in zoom-in-95 duration-300 motion-reduce:animate-none",
+  /** The gift icon; the companion beside the game shows the item on (try-on). */
+  icon: "h-16 w-16 items-center justify-center rounded-full bg-dodi-50",
+  webIcon: "flex text-dodi-500",
+  title: "text-center text-xl font-extrabold text-dodi-800",
+  body: "text-center text-base font-bold text-ink-2",
+  error: "text-center text-[13px] font-semibold text-danger",
+  actions: "w-full flex-row gap-2",
+  webActions: "flex",
+  action: "min-h-11 flex-1",
+} as const;
+
+/** Kid home: "a door is waiting" for a game with a milestone open today. */
+export const homeMilestoneCard = {
+  box: "flex-row items-center gap-3 rounded-2xl border border-dodi-200 bg-white px-4 py-3",
+  web: "flex shadow-sm transition-shadow hover:shadow-md",
+  icon: "h-11 w-11 items-center justify-center rounded-full bg-dodi-50",
+  webIcon: "flex shrink-0 text-dodi-500",
+  main: "min-w-0 flex-1",
+  title: "text-sm font-extrabold text-ink",
+  body: "text-[13px] font-semibold text-muted-foreground",
+} as const;

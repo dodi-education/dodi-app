@@ -9,6 +9,7 @@ import {
   MetricsSummarySchema,
   SuccessCriteriaSchema,
 } from "./success";
+import { MAX_MILESTONES, MilestoneStateSchema } from "./milestones";
 
 const BridgeTokenSchema = z
   .string()
@@ -47,6 +48,8 @@ const ParentInitMessageSchema = z.object({
     goal: GameGoalSchema.optional(),
     savedState: z.record(z.string(), JsonValueSchema).optional(),
     locale: z.string().min(2).max(35).optional(),
+    /** Present only for a game declaring milestones (absent: an older host). */
+    milestones: z.array(MilestoneStateSchema).max(MAX_MILESTONES).optional(),
   }),
 });
 

@@ -9,7 +9,9 @@ import {
   createGamePlaySession,
   playGoal,
 } from "@dodi/client-state/game-play";
+import type { RewardInfo } from "@dodi/client-state/game-rewards";
 import { SNAPSHOT_THUMBNAIL } from "@dodi/client-state/snapshots";
+import type { MilestoneState } from "@dodi/games/milestones";
 import type { GameSaveState } from "@dodi/types/games";
 import { type SnapshotFlashRect, gamePlayActions as a, snapshotFlashTarget } from "@dodi/ui-recipes";
 
@@ -30,6 +32,7 @@ import { clearSnapshotFlash, showSnapshotFlash } from "@/lib/snapshot-flash-stor
 import { useDodiContext } from "@/lib/use-dodi-context";
 
 import { GameViewShell } from "./game-view-shell";
+import { RewardReveal } from "./reward-reveal";
 
 interface GamePlayViewProps extends GamePlayProps {
   kidId: string;
@@ -64,6 +67,7 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
     drawingStyle,
     snapshot,
     inlineContext,
+    milestoneSource,
   } = game;
 
   // Declare dodi's context for this game (or snapshot session).
@@ -90,6 +94,7 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
   const sandboxRef = useRef<GameSandboxHandle | null>(null);
   const stageRef = useRef<View | null>(null);
   const [gameError, setGameError] = useState<string | null>(null);
+  const [reward, setReward] = useState<RewardInfo | null>(null);
 
   const goal = useMemo(
     () => playGoal({ progressKind, successCriteria, learningGoal, successDefinition }),
@@ -109,8 +114,22 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
       goal,
       snapshot,
       inlineContext,
+      milestoneSource,
     }),
-    [gameId, kidId, title, description, codeBundle, markdown, capabilities, drawingStyle, goal, snapshot, inlineContext],
+    [
+      gameId,
+      kidId,
+      title,
+      description,
+      codeBundle,
+      markdown,
+      capabilities,
+      drawingStyle,
+      goal,
+      snapshot,
+      inlineContext,
+      milestoneSource,
+    ],
   );
 
   // One session per mounted view, kept on the current props (before the
@@ -147,6 +166,7 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
       onGameError: setGameError,
       onGameTextRequest: (request) => companion.handleGameTextRequest(request),
       onGameVoiceRequest: (text) => companion.handleGameVoiceRequest(text),
+      onRewardGranted: setReward,
     });
   }, [playSession, companion, requestSnapshot, t]);
 
@@ -170,7 +190,12 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
   // ── Autosave: restore the kid's resume slot before the stage mounts ─────
   const vaultSession = useVaultStore((s) => s.session);
   const vaultStatus = useVaultStore((s) => s.status);
-  const [autosave, setAutosave] = useState<{ checked: boolean; savedState?: GameSaveState }>(() => ({
+  const [autosave, setAutosave] = useState<{
+    checked: boolean;
+    savedState?: GameSaveState;
+    /** For dodi:init, loaded with the slot (games declaring milestones). */
+    milestones?: MilestoneState[];
+  }>(() => ({
     checked: isSnapshotSession,
   }));
   const autosaveCheckedRef = useRef(isSnapshotSession);
@@ -188,11 +213,13 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
       return;
     }
     let isCurrent = true;
-    void playSession.loadAutosave(vaultSession).then((savedState) => {
-      if (!isCurrent) return;
-      autosaveCheckedRef.current = true;
-      setAutosave({ checked: true, savedState });
-    });
+    void Promise.all([playSession.loadAutosave(vaultSession), playSession.loadMilestones()]).then(
+      ([savedState, milestones]) => {
+        if (!isCurrent) return;
+        autosaveCheckedRef.current = true;
+        setAutosave({ checked: true, savedState, milestones });
+      },
+    );
     return () => {
       isCurrent = false;
     };
@@ -203,7 +230,9 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
   const [resetNonce, setResetNonce] = useState(0);
   const resetGame = useCallback(() => {
     setGameError(null);
-    setAutosave({ checked: true });
+    // Fresh state, but the milestones stay what the kid reached.
+    setAutosave((current) => ({ checked: true, milestones: current.milestones }));
+    void playSession.loadMilestones().then((milestones) => setAutosave((current) => ({ ...current, milestones })));
     setResetNonce((nonce) => nonce + 1);
     playSession.restartFresh();
   }, [playSession]);
@@ -344,11 +373,13 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
               goal={goal}
               savedState={snapshot?.savedState ?? autosave.savedState}
               locale={locale}
+              milestones={autosave.milestones}
               onStateChange={handleStateChange}
               onCommandResult={handleStateChange}
               onProgress={playSession.handleProgress}
               onMessage={playSession.handleMessage}
             />
+            {reward ? <RewardReveal kidId={kidId} reward={reward} onClose={() => setReward(null)} /> : null}
           </View>
         ) : null}
       </GameViewShell>

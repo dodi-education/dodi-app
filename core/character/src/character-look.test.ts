@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { COLOR_SWATCHES } from "./character-catalog";
-import { defaultLook, isSameLook, sanitizeLook, shadeFor } from "./character-look";
+import { COLOR_SWATCHES, accessoriesBySocket, type AccessoryRef } from "./character-catalog";
+import {
+  defaultLook,
+  isSameLook,
+  sanitizeLook,
+  shadeFor,
+  withAccessoryToggled,
+  withAccessoryWorn,
+} from "./character-look";
 
 describe("sanitizeLook", () => {
   it("reads garbage as the default look", () => {
@@ -36,5 +43,37 @@ describe("shadeFor", () => {
   it("darkens other colors like the model's own pair", () => {
     expect(shadeFor("#808080", "#ffffff", "#c0c0c0")).toBe("#606060");
     expect(shadeFor("#808080")).toBe("#606060");
+  });
+});
+
+describe("wearing accessories, one per socket", () => {
+  const HAT_ID = "0b9f2f1e-4c1d-4b6e-9a2e-1f2d3c4b5a69";
+  const santa = `custom:${HAT_ID}` as const;
+  const sockets = new Map([[HAT_ID, "socket_head_top"]]);
+
+  it("replaces whatever sits on the same socket", () => {
+    const look = { ...defaultLook(), accessories: ["party_hat", "scarf"] as AccessoryRef[] };
+    expect(withAccessoryWorn(look, santa, sockets).accessories).toEqual(["scarf", santa]);
+  });
+
+  it("toggles off a worn accessory", () => {
+    const look = { ...defaultLook(), accessories: [santa] as AccessoryRef[] };
+    expect(withAccessoryToggled(look, santa, sockets).accessories).toEqual([]);
+  });
+});
+
+describe("accessoriesBySocket", () => {
+  it("groups in socket order with unknown sockets last", () => {
+    const items = [
+      { id: "scarf", socket: "socket_neck" },
+      { id: "x", socket: null },
+      { id: "hat", socket: "socket_head_top" },
+      { id: "crown", socket: "socket_head_top" },
+    ];
+    expect(accessoriesBySocket(items, (i) => i.socket).map((g) => [g.socket, g.items.map((i) => i.id)])).toEqual([
+      ["socket_head_top", ["hat", "crown"]],
+      ["socket_neck", ["scarf"]],
+      [null, ["x"]],
+    ]);
   });
 });

@@ -15,6 +15,7 @@
     "./usage": "./src/usage.ts",
     "./error-logs": "./src/error-logs.ts",
     "./success": "./src/success.ts",
+    "./milestones": "./src/milestones.ts",
     "./gemini-live": "./src/gemini-live.ts",
     "./logger": "./src/logger.ts"
   },

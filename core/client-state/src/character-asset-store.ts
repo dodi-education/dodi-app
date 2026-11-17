@@ -21,6 +21,7 @@ import {
 } from "@dodi/character/character-catalog";
 import { sanitizeLook, type CompanionLook } from "@dodi/character/character-look";
 import type { CharacterAsset, CharacterAssetSummary } from "@dodi/types/database";
+import type { RewardAssetOption, UnlockedAssets } from "@dodi/types/milestones";
 import {
   base64ToBytes,
   decryptCharacterAsset,
@@ -242,4 +243,64 @@ export function lookWithKnownAssets(
   const withModel = sanitizeLook({ ...look, accessories: [] }, { customAssetIds: idsOf("avatar") });
   const { accessories } = sanitizeLook(look, { customAssetIds: idsOf("accessory") });
   return { ...withModel, accessories };
+}
+
+// ----- Per kid: reward accessories ------------------------------------------------
+
+/**
+ * The asset list as one kid sees it: the family's own reward accessories only
+ * once this kid unlocked them (a sibling's unlock is not theirs), plus the
+ * Discover rewards this kid unlocked, which the family list does not carry
+ * (their files come from the Discover file route). Null while not loaded.
+ */
+export function assetsForKid(
+  assets: readonly CharacterAssetEntry[] | null,
+  unlocked: UnlockedAssets | undefined,
+): CharacterAssetEntry[] | null {
+  if (!assets) return null;
+  const owned = unlocked?.assets ?? {};
+  const visible = assets.filter((a) => !a.meta.isReward || a.id in owned);
+  const listed = new Set(visible.map((a) => a.id));
+  for (const [id, entry] of Object.entries(owned)) {
+    if (listed.has(id) || assets.some((a) => a.id === id)) continue;
+    visible.push({
+      id,
+      kind: entry.kind,
+      name: entry.name,
+      meta: {
+        v: 1,
+        ...(entry.socket ? { socket: entry.socket } : {}),
+        isReward: true,
+        ...(entry.nameTranslations ? { nameTranslations: entry.nameTranslations } : {}),
+      },
+      byteSize: 0,
+      createdAt: entry.at,
+      updatedAt: "",
+      isShared: true,
+      publisherHandle: null,
+    });
+  }
+  return visible;
+}
+
+/** An asset's display name in `locale` (translated reward names), else its name. */
+export function assetNameIn(asset: Pick<CharacterAssetView, "name" | "meta">, locale: string): string {
+  const names = asset.meta.nameTranslations ?? {};
+  return names[locale] ?? names[locale.split("-")[0] ?? ""] ?? asset.name;
+}
+
+/**
+ * The family's own reward accessories, as the Studio's build agent may attach
+ * them to milestones. Shared (Discover) assets never count: a game can only
+ * give its publisher's own accessories.
+ */
+export function rewardAssetOptions(assets: readonly CharacterAssetEntry[]): RewardAssetOption[] {
+  return assets
+    .filter((a) => a.kind === "accessory" && !a.isShared && a.meta.isReward === true)
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      description: a.meta.description ?? "",
+      socket: a.meta.socket ?? null,
+    }));
 }

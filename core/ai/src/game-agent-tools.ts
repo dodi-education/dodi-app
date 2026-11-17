@@ -32,6 +32,14 @@ import {
   coerceSuccessCriteria,
 } from "@dodi/games/game-spec";
 import { SUCCESS_SYSTEM_TEMPLATE, type ProgressKind, type SuccessCriteria } from "@dodi/games/success";
+import {
+  checkMilestones,
+  MAX_MILESTONES,
+  previewMilestoneStates,
+  type Milestones,
+  type MilestoneState,
+  type RewardAssetOption,
+} from "@dodi/games/milestones";
 import { GAME_TAG_IDS } from "@dodi/games/tags";
 import { DECLARABLE_CAPABILITY_NAMES, standardCommandsDoc } from "@dodi/games/toolbox";
 
@@ -121,6 +129,36 @@ const SUCCESS_CRITERIA_PROP = {
   required: ["description", "match", "conditions", "requiredMetrics"],
 } as const;
 
+const MILESTONES_PROP = {
+  type: "object",
+  description:
+    "ONLY for games with distinct milestones the APP tracks per child: the doors of an Advent " +
+    "calendar, a game's levels or chapters. Each milestone has a stable key your code reports " +
+    "with game:event { event: 'milestone_reached', key } (see the 'milestones' capability; " +
+    "declare it). Optional per milestone: a short label, an availableOn date (YYYY-MM-DD, the " +
+    "child's local date from which it can be reached, e.g. a calendar door) and a reward: the " +
+    "id of an accessory from list_reward_assets, which the app gives the child when the " +
+    "milestone is reached. Never invent reward ids. Omit this property for games without " +
+    `milestones. At most ${MAX_MILESTONES}; keys are lowercase slugs (door-01, level-2).`,
+  properties: {
+    items: {
+      type: "array",
+      maxItems: MAX_MILESTONES,
+      items: {
+        type: "object",
+        properties: {
+          key: { type: "string", description: "Lowercase slug, unique in this game." },
+          label: { type: "string", description: "Short label, e.g. 'Door 1'." },
+          availableOn: { type: "string", description: "YYYY-MM-DD; omit = always available." },
+          reward: { type: "string", description: "An id from list_reward_assets; omit = no reward." },
+        },
+        required: ["key"],
+      },
+    },
+  },
+  required: ["items"],
+} as const;
+
 /** The same metadata props, re-described as optional overrides for edits. */
 const optionalOverride = <T extends { description: string }>(
   prop: T,
@@ -138,6 +176,10 @@ const EDIT_META_PROPS = {
   progressKind: optionalOverride(PROGRESS_KIND_PROP),
   capabilities: optionalOverride(CAPABILITIES_PROP),
   successCriteria: optionalOverride(SUCCESS_CRITERIA_PROP),
+  milestones: optionalOverride({
+    ...MILESTONES_PROP,
+    description: MILESTONES_PROP.description + " Pass { items: [] } to remove all milestones.",
+  }),
 } as const;
 
 const CHANGE_SUMMARY_TEXT =
@@ -177,6 +219,7 @@ export const AGENT_TOOLS: Anthropic.Tool[] = [
         progressKind: PROGRESS_KIND_PROP,
         capabilities: CAPABILITIES_PROP,
         successCriteria: SUCCESS_CRITERIA_PROP,
+        milestones: MILESTONES_PROP,
       },
       required: ["code", "markdown", "title", "capabilities"],
     },
@@ -425,6 +468,20 @@ const VIEW_GAME_TOOL: Anthropic.Tool = {
   },
 };
 
+const LIST_REWARD_ASSETS_TOOL: Anthropic.Tool = {
+  name: "list_reward_assets",
+  description:
+    "List the family's reward accessories: items a child can win in a game (hats, scarves, " +
+    "glasses, wings ...), each with its id, name, description and the body slot it sits on. " +
+    "Call it when the parent wants milestones to give rewards, then put the ids into the " +
+    "milestones of write_game_code / edit_game_code. Only these ids are valid rewards. Never " +
+    "draw or describe the rewards in the game itself: the app shows them.",
+  input_schema: {
+    type: "object" as const,
+    properties: {},
+  },
+};
+
 /**
  * The agent's toolset. The image tools appear only when usable: background /
  * preview generation when the respective setting + an image provider are on,
@@ -436,8 +493,11 @@ export function buildAgentTools(opts: {
   uploadedImages?: boolean;
   previewImage?: boolean;
   viewGame?: boolean;
+  /** The host can list the family's reward accessories. */
+  rewardAssets?: boolean;
 }): Anthropic.Tool[] {
   const extras: Anthropic.Tool[] = [];
+  if (opts.rewardAssets) extras.push(LIST_REWARD_ASSETS_TOOL);
   if (opts.backgroundImage) extras.push(GENERATE_BACKGROUND_IMAGE_TOOL);
   if (opts.uploadedImages) extras.push(USE_UPLOADED_BACKGROUND_TOOL);
   if (opts.previewImage) extras.push(GENERATE_PREVIEW_IMAGE_TOOL);
@@ -472,6 +532,8 @@ export interface RenderGameInput {
   /** The bundle WITH its background injected: exactly what the sandbox loads. */
   code: string;
   steps: RenderGameStep[];
+  /** Simulated milestone states for a game declaring milestones (all available). */
+  milestones?: MilestoneState[];
 }
 
 export interface RenderGameFrame {
@@ -635,6 +697,14 @@ export interface ToolContext {
   lastViewHadLayoutIssues?: boolean;
   /** Configured perspective, for the rubric wording in render reports. */
   perspective?: GamePerspective | null;
+  /**
+   * Client-injected listing of the family's reward accessories. Present only
+   * when the host supports rewards; enables list_reward_assets and rewards on
+   * milestones.
+   */
+  listRewardAssets?: () => Promise<RewardAssetOption[]>;
+  /** The reward accessories as listed this run (fetched once, lazily). */
+  rewardAssets?: RewardAssetOption[];
 }
 
 // ---------------------------------------------------------------------------
@@ -652,6 +722,8 @@ export interface LastWriteResult {
   changeSummary: string;
   /** Standardized commands the game implements (→ metadata.capabilities). */
   capabilities: string[];
+  /** Declared milestones; null = none. */
+  milestones: Milestones | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -672,6 +744,74 @@ function invalidCapabilityError(capabilities: string[]): { result: string } | nu
       `Unknown capabilities: ${invalidCaps.join(", ")}. Use ONLY the standard vocabulary ` +
       `(${DECLARABLE_CAPABILITY_NAMES.join(", ")}).`,
   });
+}
+
+/** The family's reward accessories, fetched once per run; [] when the host has none. */
+async function rewardAssetsOf(context: ToolContext): Promise<RewardAssetOption[]> {
+  if (context.rewardAssets) return context.rewardAssets;
+  if (!context.listRewardAssets) return [];
+  const listed = await context.listRewardAssets();
+  context.rewardAssets = listed.map(({ id, name, description, socket }) => ({
+    id,
+    name,
+    description,
+    socket,
+  }));
+  return context.rewardAssets;
+}
+
+/**
+ * The model's milestones input → a checked declaration. Accepts the
+ * documented `{ items }` and a bare array (models flatten it). `{ items: [] }`
+ * means "no milestones" (null). Reward ids must be ones the host listed.
+ */
+async function parseMilestonesInput(
+  value: unknown,
+  context: ToolContext,
+): Promise<{ milestones: Milestones | null } | { error: { result: string } }> {
+  const items = Array.isArray(value)
+    ? value
+    : typeof value === "object" && value !== null
+      ? (value as Record<string, unknown>).items
+      : undefined;
+  if (!Array.isArray(items)) {
+    return { error: toolError({ error: "milestones must be { items: [{ key, label?, availableOn?, reward? }] }." }) };
+  }
+  if (items.length === 0) return { milestones: null };
+  const hasRewards = items.some(
+    (item) => typeof item === "object" && item !== null && "reward" in item && (item as { reward?: unknown }).reward,
+  );
+  if (hasRewards && !context.listRewardAssets) {
+    return {
+      error: toolError({
+        error: "Rewards are not available in this app. Declare the milestones without reward ids. NOTHING was applied.",
+      }),
+    };
+  }
+  let known: Set<string> | undefined;
+  if (hasRewards) {
+    try {
+      known = new Set((await rewardAssetsOf(context)).map((a) => a.id));
+    } catch {
+      return {
+        error: toolError({
+          error: "The reward accessories could not be loaded right now. Declare the milestones without rewards. NOTHING was applied.",
+        }),
+      };
+    }
+  }
+  const checked = checkMilestones({ v: 1, items }, known);
+  if (!checked.ok) {
+    return {
+      error: toolError({
+        error:
+          `Invalid milestones: ${checked.errors.join("; ")}. NOTHING was applied. Fix them and ` +
+          "retry" +
+          (hasRewards ? " (reward ids must come from list_reward_assets)." : "."),
+      }),
+    };
+  }
+  return { milestones: checked.value };
 }
 
 /** Non-overlapping occurrence count of `needle` in `haystack`. */
@@ -730,6 +870,13 @@ export async function executeTool(
       const capsError = invalidCapabilityError(capabilities);
       if (capsError) return capsError;
 
+      let milestones: Milestones | null = null;
+      if (toolInput.milestones !== undefined && toolInput.milestones !== null) {
+        const parsed = await parseMilestonesInput(toolInput.milestones, context);
+        if ("error" in parsed) return parsed.error;
+        milestones = parsed.milestones;
+      }
+
       const writeResult: LastWriteResult = {
         code,
         markdown,
@@ -740,6 +887,7 @@ export async function executeTool(
         successCriteria,
         changeSummary,
         capabilities,
+        milestones,
       };
 
       return {
@@ -805,12 +953,19 @@ export async function executeTool(
         successCriteria: coerceSuccessCriteria(undefined),
         changeSummary: "",
         capabilities: [],
+        milestones: null,
       };
       const capabilities = stringArrayOr(toolInput.capabilities, base.capabilities);
       // Guard capabilities BEFORE applying anything, so a bad-caps call is
       // all-or-nothing like every other failure path.
       const editCapsError = invalidCapabilityError(capabilities);
       if (editCapsError) return editCapsError;
+      let milestones: Milestones | null = base.milestones ?? null;
+      if (toolInput.milestones !== undefined && toolInput.milestones !== null) {
+        const parsed = await parseMilestonesInput(toolInput.milestones, context);
+        if ("error" in parsed) return parsed.error;
+        milestones = parsed.milestones;
+      }
 
       let working = currentCode;
       for (let i = 0; i < edits.length; i++) {
@@ -863,6 +1018,7 @@ export async function executeTool(
         // Several edit calls in one build each summarize their own edits.
         changeSummary: [base.changeSummary, newSummary].filter(Boolean).join("\n"),
         capabilities,
+        milestones,
       };
 
       return {
@@ -890,9 +1046,18 @@ export async function executeTool(
       const hasBackgroundImage =
         context.freshBackgroundImage !== undefined ||
         (context.carriedBackgroundImage !== undefined && hasBackgroundPlaceholder(code));
+      // A game with milestones is checked against its declaration too (the
+      // final validation always is), so the model hears about it early.
+      const declared = context.currentMeta?.milestones;
       const validation: ValidationResult = validateGameCode(code, {
         hasBackgroundImage,
         requireTranslations: true,
+        ...(declared
+          ? {
+              capabilities: context.currentMeta?.capabilities,
+              milestoneKeys: declared.items.map((m) => m.key),
+            }
+          : {}),
       });
 
       return {
@@ -1116,8 +1281,13 @@ export async function executeTool(
       // the real background or the model "fixes" a broken url() that is fine.
       const background = context.freshBackgroundImage ?? context.carriedBackgroundImage;
       const renderable = background ? injectBackgroundImage(code, background) : code;
+      const milestoneStates = previewMilestoneStates(context.currentMeta?.milestones ?? null);
       const output = await context
-        .renderGame({ code: renderable, steps: parseRenderSteps(toolInput.steps) })
+        .renderGame({
+          code: renderable,
+          steps: parseRenderSteps(toolInput.steps),
+          ...(milestoneStates ? { milestones: milestoneStates } : {}),
+        })
         .catch(() => null);
       if (!output) {
         context.viewGameFailed = true;
@@ -1132,6 +1302,32 @@ export async function executeTool(
         result: renderReport(output, context.perspective),
         images: output.frames.map((frame) => frame.image),
       };
+    }
+
+    case "list_reward_assets": {
+      if (!context.listRewardAssets) {
+        return toolError({ error: "Rewards are not available in this app." });
+      }
+      try {
+        const assets = await rewardAssetsOf(context);
+        if (assets.length === 0) {
+          return {
+            result: JSON.stringify({
+              ok: true,
+              assets: [],
+              message:
+                "The family has no reward accessories yet. Build the milestones without " +
+                "rewards and tell the parent in your change summary that rewards need reward " +
+                "accessories uploaded first.",
+            }),
+          };
+        }
+        return { result: JSON.stringify({ ok: true, assets }) };
+      } catch {
+        return toolError({
+          error: "The reward accessories could not be loaded right now. Continue without rewards.",
+        });
+      }
     }
 
     case "read_existing_game": {
@@ -1153,6 +1349,13 @@ export async function executeTool(
           "",
           "## Existing Game Documentation",
           context.existingMarkdown || "(no markdown documentation)",
+          ...(context.currentMeta?.milestones
+            ? [
+                "",
+                "## Declared Milestones (kept unless you pass milestones)",
+                JSON.stringify(context.currentMeta.milestones.items),
+              ]
+            : []),
         ].join("\n"),
       };
     }

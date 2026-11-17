@@ -18,6 +18,7 @@ import {
   replaceGameSharings,
 } from "@/services/games";
 import { getGameStats } from "@/services/discover";
+import type { Json } from "@dodi/types/database";
 import type { GameMetadata } from "@dodi/types/games";
 import type { SuccessCriteria } from "@dodi/types/success";
 import {
@@ -48,6 +49,9 @@ const CreateGameSchema = z.object({
   learningGoal: z.string().max(10_000).optional(),
   successDefinition: z.string().max(10_000).optional(),
   successCriteria: z
+    .union([z.string().max(50_000), z.record(z.string(), z.unknown())])
+    .optional(),
+  milestones: z
     .union([z.string().max(50_000), z.record(z.string(), z.unknown())])
     .optional(),
   progressKind: z.enum(["goal", "open"]).optional(),
@@ -200,6 +204,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       learningGoal: data.learningGoal ?? "",
       successDefinition: data.successDefinition ?? "",
       successCriteria: data.successCriteria as SuccessCriteria | string | undefined,
+      milestones: data.milestones as Json | undefined,
       progressKind: data.progressKind ?? "open",
       previewImage: data.previewImage,
       agentTranscriptEnc: data.agentTranscriptEnc,

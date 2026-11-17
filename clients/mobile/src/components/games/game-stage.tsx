@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { View } from "react-native";
+import type { MilestoneState } from "@dodi/games/milestones";
 import { STAGE } from "@dodi/games/stage";
 import type { GameGoal, GameSaveState, GameToParentMessage } from "@dodi/types/games";
 import { gameStage } from "@dodi/ui-recipes";
@@ -17,6 +18,10 @@ interface GameStageProps {
   savedState?: GameSaveState;
   /** Viewer locale delivered to the game on init (resolved by `dodi.translate`). */
   locale?: string;
+  /** Milestone states delivered on init (games declaring milestones). */
+  milestones?: MilestoneState[];
+  /** Grant nothing: answer every reached milestone with `preview` (studio, previews). */
+  isMilestonePreview?: boolean;
   /** Forwarded to the underlying sandbox so callers can send commands / snapshots. */
   sandboxRef?: Ref<GameSandboxHandle>;
   onMessage?: (message: GameToParentMessage) => void;
@@ -38,6 +43,8 @@ export function GameStage({
   goal,
   savedState,
   locale,
+  milestones,
+  isMilestonePreview,
   sandboxRef,
   onMessage,
   onStateChange,
@@ -59,6 +66,8 @@ export function GameStage({
         goal={goal}
         savedState={savedState}
         locale={locale}
+        milestones={milestones}
+        isMilestonePreview={isMilestonePreview}
         onMessage={onMessage}
         onStateChange={onStateChange}
         onCommandResult={onCommandResult}

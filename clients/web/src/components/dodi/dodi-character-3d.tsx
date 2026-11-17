@@ -59,9 +59,9 @@ export function DodiCharacter3d({ state, isThinking, alt, is3dEnabled, fallback 
     () => characterPoseFor({ state, isThinking: isThinking ?? false, isSpeaking, isLearning }),
     [state, isThinking, isSpeaking, isLearning],
   );
-  const { look: chosenLook } = useActiveCompanion();
+  const { kid, look: chosenLook } = useActiveCompanion();
   // The family's own avatar or accessories wait for the asset list (a deleted one falls back).
-  const wornLook = useWornLook(chosenLook);
+  const wornLook = useWornLook(chosenLook, kid?.unlocked_assets);
   const isLookPending = wornLook === null;
   // A custom avatar whose file fails to load gives way to the default one (not to 2D).
   const [brokenModels, setBrokenModels] = useState<ReadonlySet<string>>(() => new Set());

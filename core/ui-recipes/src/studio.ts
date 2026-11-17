@@ -580,3 +580,52 @@ export const codeDiff = {
   marker: "w-6 text-center font-bold",
   webMarker: "inline-block select-none",
 } as const;
+
+/**
+ * Studio settings: the game's milestones with a reward picker per row. The
+ * row shows the current reward (picture and name); tapping it opens picture
+ * tiles of the family's reward accessories below the row. Keys and dates are
+ * the game's own and change through the chat.
+ */
+export const milestoneRewards = {
+  root: "flex-col gap-2",
+  webRoot: "flex",
+  list: "overflow-hidden rounded-lg border border-border bg-card",
+  webList: "[&>*+*]:border-t [&>*+*]:border-border",
+  row: "min-h-11 flex-row items-center gap-3 px-3 py-1.5",
+  webRow: "flex",
+  main: "min-w-0 flex-1",
+  label: "text-sm font-semibold text-ink",
+  webLabel: "truncate",
+  date: "text-xs text-muted-foreground",
+  /** The row's reward button. */
+  pick: "min-h-11 max-w-[60%] flex-row items-center gap-2 rounded-md border border-border-strong bg-card px-2 py-1",
+  webPick: "flex shrink-0 transition-colors hover:border-faint disabled:cursor-not-allowed disabled:opacity-60",
+  pickOpen: "border-primary bg-primary-soft",
+  pickThumb: "h-8 w-8 rounded bg-white",
+  webPickThumb: "shrink-0 object-contain",
+  pickText: "text-xs font-semibold text-primary",
+  webPickText: "truncate",
+  pickTextNone: "text-xs font-medium text-faint",
+  pickTextMissing: "text-xs font-semibold text-danger",
+  /** The picker under an open row. */
+  picker: "flex-row flex-wrap gap-2 bg-primary-soft px-3 py-3",
+  webPicker: "flex",
+  tile: "w-[68px] flex-col items-center gap-1",
+  webTile: "flex cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+  tileBox: "h-[64px] w-[64px] items-center justify-center rounded-lg border-2 border-border bg-white",
+  webTileBox: "flex transition-colors hover:border-faint",
+  tileBoxSelected: "border-primary",
+  tileImage: "h-full w-full rounded-md",
+  webTileImage: "object-contain",
+  tileLoading: "h-7 w-7 rounded-full bg-muted",
+  webTileLoading: "animate-pulse motion-reduce:animate-none",
+  tileFallback: "px-1 text-center text-[11px] font-semibold text-ink",
+  tileName: "w-full text-center text-[11px] font-semibold text-ink-2",
+  webTileName: "truncate",
+  /** "Also at door 5": the reward is already given elsewhere. */
+  tileUsed: "w-full text-center text-[10px] text-muted-foreground",
+  webTileUsed: "truncate",
+  note: "text-xs text-muted-foreground",
+  error: "text-xs font-medium text-danger",
+} as const;

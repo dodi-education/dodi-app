@@ -39,6 +39,9 @@ The game MUST implement this postMessage bridge pattern:
    - payload.locale (when present) is the viewer's display language — the host's
      dodi.translate() already resolves it, so render (or re-render) all visible text
      on/after init through dodi.translate and it comes out in the right language
+   - payload.milestones (only for a game declaring milestones) lists each milestone's
+     state for this child: [{ key, label?, isAvailable, isClaimed }] (see the
+     'milestones' capability)
    - Send 'game:ready' to parent with { capabilities: string[], state: object }
 3. On receiving 'dodi:command' message:
    - Execute the command from message.payload.command (has .type and .payload)

@@ -19,6 +19,13 @@ export interface CharacterAssetMeta {
   description?: string;
   /** The socket an accessory rides on (validateCharacterAsset's info.socket). */
   socket?: string;
+  /**
+   * A reward accessory: kids can't pick it until a game unlocks it. Publishing
+   * a game whose milestones name it publishes it as a hidden Discover reward.
+   */
+  isReward?: boolean;
+  /** Translated names by locale (e.g. { de: "Nikolausmütze" }); the name is the fallback. */
+  nameTranslations?: Record<string, string>;
 }
 
 /** An asset's opened list fields. */
@@ -81,6 +88,16 @@ export function sanitizeCharacterAssetMeta(raw: unknown): CharacterAssetMeta {
   const meta: CharacterAssetMeta = { v: 1 };
   if (typeof record.description === "string") meta.description = record.description;
   if (typeof record.socket === "string") meta.socket = record.socket;
+  if (record.isReward === true) meta.isReward = true;
+  if (typeof record.nameTranslations === "object" && record.nameTranslations !== null) {
+    const names: Record<string, string> = {};
+    for (const [locale, name] of Object.entries(record.nameTranslations as Record<string, unknown>)) {
+      if (/^[a-z]{2}(-[A-Z]{2})?$/.test(locale) && typeof name === "string" && name.trim()) {
+        names[locale] = name.trim().slice(0, 80);
+      }
+    }
+    if (Object.keys(names).length > 0) meta.nameTranslations = names;
+  }
   return meta;
 }
 

@@ -13,6 +13,7 @@
 import { access, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { checkMilestones, type Milestone } from "@dodi/games/milestones";
 import { SuccessCriteriaSchema } from "@dodi/games/success";
 import { DECLARABLE_CAPABILITY_NAMES } from "@dodi/games/toolbox";
 import { GAME_TAG_IDS } from "@dodi/games/tags";
@@ -46,6 +47,12 @@ export interface GameMeta {
   learning_goal: string;
   success_definition: string;
   success_criteria?: SuccessCriteria;
+  /**
+   * Milestones the game reports (doors, levels): key, label, available_on
+   * (YYYY-MM-DD) and reward (a reward accessory's asset id). An empty list
+   * removes them; absent keeps what the game has.
+   */
+  milestones?: Milestone[];
   /** Written by `dodi games push`. */
   game_id?: string;
 }
@@ -88,7 +95,7 @@ export function parseGameMeta(dir: string, raw: unknown): GameMeta {
   const known = new Set([
     "title", "description", "kid", "audience", "is_active", "age_min", "age_max",
     "duration_minutes", "tags", "progress_kind", "capabilities", "perspective",
-    "learning_goal", "success_definition", "success_criteria", "game_id",
+    "learning_goal", "success_definition", "success_criteria", "milestones", "game_id",
   ]);
   const unknown = Object.keys(r).filter((key) => !known.has(key));
   if (unknown.length) fail(dir, `unknown field(s): ${unknown.join(", ")}`);
@@ -131,6 +138,23 @@ export function parseGameMeta(dir: string, raw: unknown): GameMeta {
     }
   }
 
+  let milestones: Milestone[] | undefined;
+  if (r.milestones != null) {
+    if (!Array.isArray(r.milestones)) fail(dir, '"milestones" must be a list of { key, label, available_on, reward }');
+    // YAML-friendly snake_case in the file, the stored shape uses availableOn.
+    const items = (r.milestones as unknown[]).map((item) => {
+      if (!item || typeof item !== "object") return item;
+      const { available_on, ...rest } = item as Record<string, unknown>;
+      return available_on !== undefined ? { ...rest, availableOn: String(available_on) } : rest;
+    });
+    const checked = checkMilestones({ v: 1, items });
+    if (!checked.ok) fail(dir, `"milestones" is invalid: ${checked.errors.join("; ")}`);
+    milestones = checked.value.items;
+    if (milestones.length > 0 && !(capabilities as string[]).includes("milestones")) {
+      fail(dir, '"milestones" need the "milestones" capability');
+    }
+  }
+
   const ageMin = ageField(dir, r, "age_min");
   const ageMax = ageField(dir, r, "age_max");
   if (ageMin != null && ageMax != null && ageMin > ageMax) fail(dir, '"age_min" is above "age_max"');
@@ -156,6 +180,7 @@ export function parseGameMeta(dir: string, raw: unknown): GameMeta {
     learning_goal: stringField(dir, r, "learning_goal"),
     success_definition: stringField(dir, r, "success_definition"),
     ...(successCriteria ? { success_criteria: successCriteria } : {}),
+    ...(milestones ? { milestones } : {}),
     ...(typeof r.game_id === "string" && r.game_id ? { game_id: r.game_id } : {}),
   };
 }
@@ -243,6 +268,7 @@ export function toCreateBody(project: GameProject, kidId: string, kidIds: string
     learningGoal: meta.learning_goal,
     successDefinition: meta.success_definition,
     ...(meta.success_criteria ? { successCriteria: meta.success_criteria as never } : {}),
+    ...(meta.milestones?.length ? { milestones: { v: 1, items: meta.milestones } as never } : {}),
     progressKind: meta.progress_kind,
     ...(project.previewImage ? { previewImage: project.previewImage } : {}),
     ...(meta.age_min != null ? { targetAgeMin: meta.age_min } : {}),
@@ -265,6 +291,9 @@ export function toUpdateBody(project: GameProject, kidIds: string[], sanitizedCo
     learning_goal: meta.learning_goal,
     success_definition: meta.success_definition,
     ...(meta.success_criteria ? { success_criteria: meta.success_criteria as never } : {}),
+    ...(meta.milestones
+      ? { milestones: (meta.milestones.length ? { v: 1, items: meta.milestones } : {}) as never }
+      : {}),
     ...(project.previewImage ? { preview_image: project.previewImage } : {}),
     tags: meta.tags,
     progress_kind: meta.progress_kind,

@@ -389,6 +389,7 @@ describe("executeTool edit_game_code", () => {
     },
     changeSummary: "",
     capabilities: ["get_snapshot"],
+    milestones: null,
   };
   const ctx = (overrides: Partial<ToolContext> = {}): ToolContext => ({
     existingCode: CODE,

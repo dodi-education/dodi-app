@@ -175,7 +175,11 @@ async function drive(
   const init = {
     type: "dodi:init",
     token,
-    payload: { gameId: randomUUID(), ...(request.locale ? { locale: request.locale } : {}) },
+    payload: {
+      gameId: randomUUID(),
+      ...(request.locale ? { locale: request.locale } : {}),
+      ...(request.milestones ? { milestones: request.milestones } : {}),
+    },
   };
   const readyPromise = inbox.waitFor(
     (msg) => msg.type === "game:ready" && msg.token === token,

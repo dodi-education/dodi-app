@@ -232,6 +232,22 @@ describe("CharacterStage looks", () => {
     expect(stage.isAccessoryShown("headphones")).toBe(true);
     expect(stage.isAccessoryShown("party_hat")).toBe(true);
   });
+
+  it("hides a worn accessory on the socket the pose takes, and shows it again after", () => {
+    const stage = newStage();
+    // Earmuffs stand-in: any accessory on the ears socket.
+    const earmuffs = "custom:0b9f2f1e-4c1d-4b6e-9a2e-1f2d3c4b5a69";
+    expect(stage.addAccessory(earmuffs, { scene: cloneSkinned(headphones.scene) as THREE.Group, animations: [] })).toBe(true);
+    stage.applyLook({ colors: {}, accessories: [earmuffs, "party_hat"] });
+    stage.setPose(characterPoseFor({ state: "active", isThinking: false, isSpeaking: false }), false);
+    expect(stage.isAccessoryShown(earmuffs)).toBe(true);
+    stage.setPose(characterPoseFor({ state: "deaf", isThinking: false, isSpeaking: false }), false);
+    expect(stage.isAccessoryShown("headphones")).toBe(true);
+    expect(stage.isAccessoryShown(earmuffs)).toBe(false);
+    expect(stage.isAccessoryShown("party_hat")).toBe(true);
+    stage.setPose(characterPoseFor({ state: "active", isThinking: false, isSpeaking: false }), false);
+    expect(stage.isAccessoryShown(earmuffs)).toBe(true);
+  });
 });
 
 describe("CharacterStage tricks", () => {

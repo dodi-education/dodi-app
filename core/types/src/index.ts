@@ -10,5 +10,6 @@ export * from "./games";
 export * from "./plan";
 export * from "./tasks";
 export * from "./success";
+export * from "./milestones";
 export * from "./gemini-live";
 export * from "./logger";

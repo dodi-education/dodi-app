@@ -1,12 +1,14 @@
 import { ScrollView, View } from "react-native";
 import { useTranslations } from "use-intl";
-import { stageBody, studioFrame } from "@dodi/ui-recipes";
+import { previewMilestoneStates } from "@dodi/games/milestones";
+import { stageBody, studioFrame, studioSettings } from "@dodi/ui-recipes";
 
 import { GameStage } from "@/components/games/game-stage";
 import { cn } from "@/lib/cn";
 
 import { CodeViewer } from "./code-viewer";
 import { EmptyStage } from "./empty-stage";
+import { MilestoneRewards } from "./milestone-rewards";
 import { SettingsForm } from "./settings-form";
 import { StageHeader } from "./stage-header";
 import type { GameStudioController } from "./use-game-studio";
@@ -51,6 +53,9 @@ export function StagePane({ studio }: { studio: GameStudioController }) {
                 gameId={game.id ?? "preview"}
                 codeBundle={game.codeBundle}
                 locale={studio.previewLocale}
+                // Every door open, nothing granted: the builder sees the whole game.
+                milestones={previewMilestoneStates(game.milestones)}
+                isMilestonePreview
                 sandboxRef={studio.sandboxRef}
               />
             </ScrollView>
@@ -104,6 +109,16 @@ export function StagePane({ studio }: { studio: GameStudioController }) {
               listingTranslations={studio.listingTranslations}
               listingSourceLocale={studio.listingSourceLocale}
             />
+            {game.milestones ? (
+              <View className={cn(studioSettings.form, "pt-0")}>
+                <MilestoneRewards
+                  gameId={game.id}
+                  milestones={game.milestones}
+                  isLocked={studio.isThinking}
+                  onChange={(milestones) => studio.setField("milestones", milestones)}
+                />
+              </View>
+            ) : null}
           </ScrollView>
         ) : null}
       </View>

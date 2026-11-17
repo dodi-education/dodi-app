@@ -7,6 +7,8 @@ import {
   type KidPersonalFields,
   decryptKid,
   encryptKidFields,
+  openUnlockedAssets,
+  sealUnlockedAssets,
 } from "./kid-crypto";
 import { VaultSession } from "./session";
 
@@ -36,6 +38,7 @@ function baseKid(overrides: Partial<Kid>): Kid {
     outgoing_friend_requests_require_parent_approval: false,
     deafened_dodi_at: null,
     muted_dodi_at: null,
+    unlocked_assets_enc: null,
     created_at: "now",
     updated_at: "now",
     ...overrides,
@@ -148,5 +151,39 @@ describe("kid field crypto", () => {
     // A disabled puzzle (null) passes through untouched.
     expect(encryptKidFields(session, { avatar_pin: null }).avatar_pin).toBeNull();
     expect(decryptKid(session, baseKid({ avatar_pin: null })).avatar_pin).toBeNull();
+  });
+});
+
+describe("kid unlocked set", () => {
+  const session = new VaultSession(generateVaultMasterKey());
+  const id = "0b9f2f1e-4c1d-4b6e-9a2e-1f2d3c4b5a69";
+  const set = {
+    v: 1 as const,
+    assets: {
+      [id]: {
+        at: "2026-12-01T08:00:00.000Z",
+        kind: "accessory" as const,
+        name: "Santa hat",
+        nameTranslations: { de: "Nikolausmütze" },
+        socket: "socket_head_top",
+        updatedAt: "2026-11-20T10:00:00.000Z",
+        gameId: "g1",
+      },
+    },
+  };
+
+  it("round-trips through decryptKid, without leaking names", () => {
+    const sealed = sealUnlockedAssets(session, set);
+    expect(sealed).not.toContain("Santa");
+    const kid = decryptKid(session, baseKid({ display_name: session.encryptField("Emma"), unlocked_assets_enc: sealed }));
+    expect(kid.unlocked_assets).toEqual(set);
+  });
+
+  it("reads NULL, foreign and junk records as empty", () => {
+    expect(openUnlockedAssets(session, null)).toEqual({ v: 1, assets: {} });
+    const other = sealUnlockedAssets(new VaultSession(generateVaultMasterKey()), set);
+    expect(openUnlockedAssets(session, other)).toEqual({ v: 1, assets: {} });
+    const junk = session.encryptJson({ v: 1, assets: { "not-an-id": set.assets[id], [id]: { name: 3 } } });
+    expect(openUnlockedAssets(session, junk)).toEqual({ v: 1, assets: {} });
   });
 });

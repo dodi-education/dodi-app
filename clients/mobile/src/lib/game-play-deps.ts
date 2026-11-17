@@ -18,5 +18,6 @@ export function gamePlayDeps(): GamePlayDeps {
     snapshots: snapshotDeps,
     playSync,
     logActivity: (input) => logKidActivity(api, input),
+    rewards: clientState.gameRewards,
   };
 }

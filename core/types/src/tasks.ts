@@ -5,6 +5,7 @@
  */
 
 import type { GamePerspective } from "./games";
+import type { Milestones } from "./milestones";
 import type { ProgressKind, SuccessCriteria } from "./success";
 import type { TokenUsage } from "./usage";
 
@@ -45,6 +46,8 @@ export interface ExistingGameMeta {
   progressKind: ProgressKind;
   successCriteria: SuccessCriteria;
   capabilities: string[];
+  /** The game's declared milestones (null/absent: none). */
+  milestones?: Milestones | null;
 }
 
 export interface UpdateGamePayload {
@@ -133,6 +136,11 @@ export interface AgentCodeResult {
   progressKind: ProgressKind;
   /** Short, friendly recap of what the agent built or changed (bullet lines). */
   changeSummary: string;
+  /**
+   * The game's declared milestones after the run (null: none). Callers persist
+   * it sealed, like successCriteria. Ignored on a previewOnly result.
+   */
+  milestones?: Milestones | null;
   validationPassed: boolean;
   iterationCount: number;
   /** Number of post-generation validation-fix retries used. */

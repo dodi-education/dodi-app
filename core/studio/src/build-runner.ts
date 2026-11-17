@@ -21,6 +21,7 @@ import { buildBackgroundPrompt } from "@dodi/ai/image-providers/background-promp
 import { buildPreviewPrompt } from "@dodi/ai/image-providers/preview-prompt";
 import { injectBackgroundImage } from "@dodi/games/background-image";
 import { gameDebugWarn } from "@dodi/games/debug";
+import type { Milestones } from "@dodi/games/milestones";
 import type { ProgressKind, SuccessCriteria } from "@dodi/games/success";
 import { sanitizeGameBundle } from "@dodi/games/sanitizer";
 import { STAGE } from "@dodi/games/stage";
@@ -75,6 +76,8 @@ export interface StudioBuildGame {
   generatePreviewImage: boolean;
   /** Standard commands the built game implements (metadata.capabilities). */
   capabilities: string[];
+  /** Declared milestones (null = none): the baseline edit-only builds must preserve. */
+  milestones: Milestones | null;
   /** 100×100 JPEG data URL shown in game lists (null = none yet). */
   previewImage: string | null;
 }
@@ -98,6 +101,7 @@ export function toBuildGame(game: StudioBuildGame): StudioBuildGame {
     generateBackgroundImage: game.generateBackgroundImage,
     generatePreviewImage: game.generatePreviewImage,
     capabilities: game.capabilities,
+    milestones: game.milestones,
     previewImage: game.previewImage,
   };
 }
@@ -273,6 +277,7 @@ export function buildAgentTask(input: StudioBuildInput): AgentTaskRequest {
           progressKind: game.progressKind,
           successCriteria: game.successCriteria,
           capabilities: game.capabilities,
+          milestones: game.milestones,
         },
         title: game.title || undefined,
         learningGoal: game.learningGoal || undefined,
@@ -366,6 +371,8 @@ async function persistBuild(
     learning_goal: result.learningGoal,
     success_definition: result.successDefinition,
     success_criteria: result.successCriteria as unknown as Json,
+    // Sealed like the criteria; `{}` clears them.
+    milestones: (result.milestones ?? {}) as unknown as Json,
     // The agent-generated list preview rides along with the build persist.
     ...(result.previewImage ? { preview_image: result.previewImage } : {}),
   });
@@ -522,6 +529,8 @@ export async function runStudioBuild(
         // Only when a screenshot service resolves now: with none, the model
         // never even sees the view_game tool.
         onViewGame: viewGame,
+        // The family's reward accessories, for milestones that give one.
+        onListRewardAssets: ports.rewardAssets ? () => ports.rewardAssets!.list() : undefined,
         onCheckpoint,
         resumeFrom: resume,
       });

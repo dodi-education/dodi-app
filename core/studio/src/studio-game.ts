@@ -59,6 +59,7 @@ export function emptyStudioGame(): StudioGame {
     generateBackgroundImage: false,
     generatePreviewImage: false,
     capabilities: [],
+    milestones: null,
     previewImage: null,
   };
 }

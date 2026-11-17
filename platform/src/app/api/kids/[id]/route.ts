@@ -37,6 +37,10 @@ const UpdateKidSchema = z.object({
   // (avatar_config is an enc:v1: JSON string stored in the jsonb column).
   avatar_config: z.string().max(8000).nullable().optional(),
   avatar_pin: z.string().max(4000).nullable().optional(),
+  // What the kid unlocked by playing (reward accessories): an opaque enc:v1
+  // record. The server never learns which rewards; the client unions and
+  // writes the whole set back.
+  unlocked_assets_enc: z.string().max(20000).nullable().optional(),
   date_preferences: z.record(z.string(), z.any()).nullable().optional(),
   // Parent-controlled friend settings (plaintext, server-enforced). The friend
   // identity keys are published via POST /api/kids/[id]/friend-keys, not here.

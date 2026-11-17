@@ -80,6 +80,8 @@ export function createScreenshotService(deps: ScreenshotServiceDeps): Screenshot
       document: buildSandboxSrcDoc(input.code),
       viewport: DEFAULT_SCREENSHOT_VIEWPORT,
       steps: input.steps.map((step) => ({ label: step.label, command: step.command })),
+      // Simulated (all open, none claimed): the check sees the doors, not dead ones.
+      ...(input.milestones ? { milestones: input.milestones } : {}),
     };
     const init = {
       method: "POST",

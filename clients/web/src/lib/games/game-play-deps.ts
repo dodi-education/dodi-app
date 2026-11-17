@@ -22,5 +22,6 @@ export function gamePlayDeps(): GamePlayDeps {
     snapshots: snapshotDeps,
     playSync: { startPlay, recordPlayPatch, finalizePlay, logGameEvent },
     logActivity: logKidActivity,
+    rewards: clientState.gameRewards,
   };
 }

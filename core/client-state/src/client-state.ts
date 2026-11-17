@@ -15,6 +15,7 @@ import { createDodiAIBillingStore, type DodiAIBillingStore } from "./dodi-ai-bil
 import { createDodiAIDefaultsStore, type DodiAIDefaultsStore } from "./dodi-ai-defaults-store";
 import { createDodiAIKeyStore, type DodiAIKeyStore } from "./dodi-ai-key-store";
 import { createGameCrypto, createGameStore, type GameCrypto, type GameStore } from "./game-store";
+import { createGameRewards, type GameRewards } from "./game-rewards";
 import { createCompanionStageStore, type CompanionStageStore } from "./companion-stage-store";
 import { createCustomTricksStore, type CustomTricksStore } from "./custom-tricks";
 import { createCharacterAssetStore, type CharacterAssetStore } from "./character-asset-store";
@@ -52,6 +53,8 @@ export interface ClientState {
   customTricks: CustomTricksStore;
   /** The family's own avatars and accessories, opened (files on demand). */
   characterAssets: CharacterAssetStore;
+  /** Game milestones and their rewards (loading, granting into a kid's sealed set). */
+  gameRewards: GameRewards;
   /** Discover submissions of the family's own assets, per asset. */
   assetPublications: AssetPublicationStore;
   /** Avatars and accessories on Discover (add / remove for the family). */
@@ -140,6 +143,7 @@ export function createClientState(platform: ClientPlatform): ClientState {
     companionStage: createCompanionStageStore(),
     customTricks,
     characterAssets,
+    gameRewards: createGameRewards({ api, vault, kids, characterAssets, connectivity }),
     assetPublications,
     discoverAssets,
     captcha: createCaptchaStore(api),

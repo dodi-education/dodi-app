@@ -70,6 +70,11 @@ async function readAsset(moduleId: number): Promise<CharacterFile> {
   return parseCharacterFile(bytes);
 }
 
+/** A catalog accessory's file, parsed afresh (the Look panel's pictures: adapters/accessory-thumbnails). */
+export function readCatalogAccessory(name: AccessoryName): Promise<CharacterFile> {
+  return readAsset(ACCESSORY_MODULES[name]);
+}
+
 // The voice level of the view that shows the character now (the latest mount).
 let activeVoiceLevel: () => number = () => 0;
 function currentVoiceLevel(): number {
@@ -164,7 +169,11 @@ export function routeVoiceLevel(voiceLevel: () => number): () => void {
  * A renderer for a GLView's context, sized to its drawing buffer (expo-gl
  * fixes the buffer when the context is created; a resized view needs a new one).
  */
-export function createCharacterRenderer(gl: ExpoWebGLRenderingContext): CharacterRenderer {
+export function createCharacterRenderer(
+  gl: ExpoWebGLRenderingContext,
+  /** A headless context has no drawing buffer of its own: the size it will draw at. */
+  size?: { width: number; height: number },
+): CharacterRenderer {
   // expo-gl implements only UNPACK_FLIP_Y_WEBGL and UNPACK_ALIGNMENT and logs
   // for the rest, which three sets on every texture upload (premultiply,
   // colorspace conversion: both off for these textures anyway).
@@ -172,5 +181,5 @@ export function createCharacterRenderer(gl: ExpoWebGLRenderingContext): Characte
   gl.pixelStorei = (pname: GLenum, param: GLint | GLboolean) => {
     if (pname === gl.UNPACK_FLIP_Y_WEBGL || pname === gl.UNPACK_ALIGNMENT) pixelStorei(pname, param);
   };
-  return rendererForContext(gl, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  return rendererForContext(gl, size?.width ?? gl.drawingBufferWidth, size?.height ?? gl.drawingBufferHeight);
 }

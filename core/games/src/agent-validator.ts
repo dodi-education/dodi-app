@@ -7,6 +7,7 @@
  */
 
 import { BACKGROUND_IMAGE_PLACEHOLDER, hasBackgroundPlaceholder } from "./background-image";
+import { MILESTONE_REACHED_EVENT } from "./milestones";
 import { isUnbuiltBundle } from "./placeholder";
 import type { MetricKey, ProgressKind } from "./success";
 import { STANDARD_TOOLS_BY_NAME } from "./toolbox";
@@ -43,6 +44,8 @@ export interface ValidateGameOptions {
    * block always fails regardless of this option.
    */
   requireTranslations?: boolean;
+  /** Keys of the milestones the game declared (write_game_code); none = no milestones. */
+  milestoneKeys?: string[];
 }
 
 const BLOCKED_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
@@ -183,6 +186,20 @@ export function validateGameCode(
     if (!code.includes(needle)) {
       errors.push(`Declares capability '${cap}' but the code has no '${needle}' handler`);
     }
+  }
+
+  // Milestones: declaring them means the game must speak the milestones
+  // protocol (the capability and the event that reports one).
+  const milestoneKeys = options?.milestoneKeys ?? [];
+  if (milestoneKeys.length > 0) {
+    if (!(options?.capabilities ?? []).includes("milestones")) {
+      errors.push("Declares milestones but not the 'milestones' capability");
+    }
+    if (!code.includes(MILESTONE_REACHED_EVENT)) {
+      errors.push(`Declares milestones but never posts a '${MILESTONE_REACHED_EVENT}' game:event`);
+    }
+  } else if ((options?.capabilities ?? []).includes("milestones")) {
+    errors.push("Declares the 'milestones' capability but no milestones (pass them to write_game_code)");
   }
 
   return {

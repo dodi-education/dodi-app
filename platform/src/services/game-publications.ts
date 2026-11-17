@@ -28,6 +28,7 @@ import type {
   PublicationRejectionReason,
   RejectionKind,
 } from "@dodi/protocol";
+import { checkMilestones } from "@dodi/games/milestones";
 import { coveredLocales, extractTranslations } from "@dodi/games/translations";
 import { SUPPORTED_LOCALES } from "@dodi/intl/locales";
 import type { Game, GameInsert, Json } from "@dodi/types/database";
@@ -49,6 +50,11 @@ export interface PublicationContent {
   successDefinition: string;
   successCriteria: Json;
   previewImage: string | null;
+  /**
+   * Declared milestones in plaintext, reward ids already pointing at this
+   * publisher's published reward accessories. Absent = none.
+   */
+  milestones?: Json;
   /** Per-locale listing content; the gate requires every platform locale. */
   translations?: Record<string, { title: string; description: string }>;
 }
@@ -246,6 +252,8 @@ export async function submitPublication(
     }
   }
 
+  const milestones = await checkPublicationMilestones(db, accountId, content.milestones);
+
   const payload: GameInsert = {
     account_id: accountId,
     published_by_account_id: accountId,
@@ -266,6 +274,7 @@ export async function submitPublication(
     learning_goal: content.learningGoal,
     success_definition: content.successDefinition,
     success_criteria: content.successCriteria,
+    milestones,
     preview_image: content.previewImage,
     // Plaintext facets carry over verbatim from the source row.
     tags: filterToCatalogTags(source.tags),
@@ -342,6 +351,48 @@ export async function submitPublication(
 
   return publication;
 }
+
+/**
+ * The submitted milestones, checked: a valid declaration (unique slug keys,
+ * real dates, at most MAX_MILESTONES), and every reward one of THIS
+ * publisher's accessories published as a reward. A game can therefore never
+ * hand out another family's accessory, nor an ordinary Discover accessory.
+ * Approval is not required here: the rewards endpoint withholds a reward
+ * until its accessory is live.
+ */
+async function checkPublicationMilestones(
+  db: Db,
+  accountId: string,
+  raw: Json | undefined,
+): Promise<Json> {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw).length === 0) return {};
+  const checked = checkMilestones(raw);
+  if (!checked.ok) throw new PublicationError("publication_milestones_invalid", 400);
+  if (checked.value.items.length === 0) return {};
+  const rewardIds = [
+    ...new Set(checked.value.items.flatMap((m) => (m.reward ? [m.reward] : []))),
+  ];
+  if (rewardIds.some((id) => !UUID_PATTERN.test(id))) {
+    throw new PublicationError("publication_rewards_invalid", 400);
+  }
+  if (rewardIds.length > 0) {
+    const owned = await db
+      .selectFrom("published_character_assets")
+      .select("id")
+      .where("id", "in", rewardIds)
+      .where("account_id", "=", accountId)
+      .where("is_reward", "=", true)
+      .where("kind", "=", "accessory")
+      .execute();
+    if (owned.length !== rewardIds.length) {
+      throw new PublicationError("publication_rewards_invalid", 400);
+    }
+  }
+  return checked.value as unknown as Json;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Withdraw a submission (pending, live, or soft-rejected). Idempotent.

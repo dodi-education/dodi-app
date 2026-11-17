@@ -95,6 +95,7 @@ export function CharacterAssetList() {
                       ? t("sharedBy", { handle: asset.publisherHandle })
                       : t("sharedFromDiscover")
                     : t("size", { size: Math.max(1, Math.round(asset.byteSize / 1024)) })}
+                  {asset.meta.isReward ? ` · ${t("rewardBadge")}` : null}
                   {stateKey ? ` · ${t(stateKey)}` : null}
                 </RowMeta>
               </RowMain>

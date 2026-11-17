@@ -5,6 +5,7 @@ import type {
   ProgressKind,
   SuccessCriteria,
 } from "./success";
+import type { MilestoneState } from "./milestones";
 
 export type GameStateSummary = Record<string, Json | undefined>;
 
@@ -105,6 +106,8 @@ export interface DiscoverGameDetail extends PublicGameSummary {
   learning_goal: string;
   success_definition: string;
   success_criteria: Json;
+  /** Declared milestones WITHOUT reward ids ({ v, items: [{ key, label, availableOn }] } or {}). */
+  milestones: Json;
   metadata: Json;
 }
 
@@ -161,6 +164,12 @@ export interface ParentInitMessage extends ParentToGameEnvelopeBase {
      * translations block (fallback: the block's sourceLocale).
      */
     locale?: string;
+    /**
+     * Present only for a game declaring milestones: each milestone's state for
+     * this kid. Absent means the host is older than milestones (the game then
+     * shows an "update the app" notice instead of its doors).
+     */
+    milestones?: MilestoneState[];
   };
 }
 

@@ -27,6 +27,7 @@ function baseGame(overrides: Partial<Game>): Game {
     account_id: "a1",
     kid_id: "k1",
     source_game_id: null,
+    source_game_version_id: null,
     system_key: null,
     is_system: false,
     title: "Counting Comets",
@@ -40,6 +41,8 @@ function baseGame(overrides: Partial<Game>): Game {
     learning_goal: "Count to ten",
     success_definition: "3 sums, no hints",
     success_criteria: CRITERIA,
+    milestones: {},
+    plan_enc: null,
     progress_kind: "goal",
     metadata: {},
     is_active: true,
@@ -228,5 +231,24 @@ describe("game field crypto", () => {
       successCriteria: CRITERIA,
       previewImage: null,
     });
+  });
+
+  it("seals milestones like success_criteria and opens them again", () => {
+    const milestones = { v: 1, items: [{ key: "door-01", reward: "asset-1", availableOn: "2026-12-01" }] };
+    const sealed = encryptGameFields(session, { milestones });
+    expect(typeof sealed.milestones).toBe("string");
+    expect(String(sealed.milestones)).not.toContain("door-01");
+    const created = encryptGameCreateFields(session, { milestones });
+    expect(typeof created.milestones).toBe("string");
+    const opened = decryptGame(session, baseGame({ milestones: sealed.milestones as unknown as string }));
+    expect(opened.milestones).toEqual(milestones);
+  });
+
+  it("reads milestones that do not open as none, and plain ones as they are", () => {
+    const other = new VaultSession(generateVaultMasterKey());
+    const foreign = encryptGameFields(other, { milestones: { v: 1, items: [] } }).milestones as unknown as string;
+    expect(decryptGame(session, baseGame({ milestones: foreign })).milestones).toEqual({});
+    const plain = { v: 1, items: [{ key: "a" }] };
+    expect(decryptGame(session, baseGame({ milestones: plain })).milestones).toEqual(plain);
   });
 });

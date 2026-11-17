@@ -66,7 +66,7 @@ export const REJECTION_CODE_CRITERIA: Record<RejectionCode, string> = {
   soft_contains_personal_information:
     "Real-world personal information embedded in the game: children's or family names, phone numbers, email or postal addresses, school names, identifiable photos, or embedded credentials/API keys/secrets of any kind.",
   soft_bridge_protocol_mismatch:
-    "The dodi bridge protocol is missing or wrong: the game never reports progress/success via the postMessage bridge, reports fake or hardcoded progress, or its declared goal/success criteria cannot actually be reached in play.",
+    "The dodi bridge protocol is missing or wrong: the game never reports progress/success via the postMessage bridge, reports fake or hardcoded progress, its declared goal/success criteria cannot actually be reached in play, or its declared milestones cannot be reached, are reported without the child doing anything, or ignore the app's availability (opening a milestone the app marked unavailable).",
   soft_age_appropriateness:
     "The content does not fit the declared target age range: too frightening, too complex, or too trivial for the stated ages — fixable by adjusting the range or the content.",
   soft_misleading_metadata:

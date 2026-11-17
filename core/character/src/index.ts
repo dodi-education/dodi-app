@@ -35,6 +35,13 @@ export { MOTION_FPS, buildMotionClip, motionRotation, type MotionRig } from "./m
 export { CharacterView, VIEW_TARGET } from "./character-view";
 export { rendererForContext } from "./context-renderer";
 export {
+  ACCESSORY_THUMBNAIL_PX,
+  buildAccessoryThumbnail,
+  renderThumbnailOffscreen,
+  type AccessoryThumbnail,
+  type OffscreenThumbnail,
+} from "./accessory-thumbnail";
+export {
   FIGURE_DECISION_BUDGET_MS,
   decideFigureMode,
   type FigureMode,

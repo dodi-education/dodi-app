@@ -104,6 +104,7 @@ export function PublicGamePage({
                 codeBundle={game.code_bundle}
                 goal={goal}
                 locale={locale}
+                milestones={game.milestones}
               />
               {/* Below lg the shell hides its sidebar — repeat the conversion
                   cards under the stage so mobile visitors still get them. */}

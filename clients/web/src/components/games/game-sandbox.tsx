@@ -10,6 +10,7 @@ import {
   type GameSandboxHandle,
   type SandboxHostEvents,
 } from "@dodi/games/sandbox-host";
+import type { MilestoneState } from "@dodi/games/milestones";
 import type { GameGoal, GameSaveState } from "@dodi/types/games";
 
 export type { GameProgressUpdate, GameSandboxHandle };
@@ -24,6 +25,10 @@ interface GameSandboxProps extends SandboxHostEvents {
   savedState?: GameSaveState;
   /** Viewer locale delivered to the game on init (resolved by `dodi.translate`). */
   locale?: string;
+  /** Milestone states delivered on init (games declaring milestones). */
+  milestones?: MilestoneState[];
+  /** Grant nothing: answer every reached milestone with `preview` (studio, previews). */
+  isMilestonePreview?: boolean;
 }
 
 /**
@@ -33,16 +38,29 @@ interface GameSandboxProps extends SandboxHostEvents {
  */
 export const GameSandbox = forwardRef<GameSandboxHandle, GameSandboxProps>(
   function GameSandbox(
-    { gameId, codeBundle, className, goal, savedState, locale, onMessage, onStateChange, onCommandResult, onProgress }: GameSandboxProps,
+    {
+      gameId,
+      codeBundle,
+      className,
+      goal,
+      savedState,
+      locale,
+      milestones,
+      isMilestonePreview,
+      onMessage,
+      onStateChange,
+      onCommandResult,
+      onProgress,
+    }: GameSandboxProps,
     ref,
   ) {
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
     const srcDoc = useMemo(() => buildSandboxSrcDoc(codeBundle), [codeBundle]);
     // Read inside the host at send/receive time, so identity changes never re-init the game.
-    const initRef = useRef({ goal, savedState, locale });
+    const initRef = useRef({ goal, savedState, locale, milestones, isMilestonePreview });
     const eventsRef = useRef<SandboxHostEvents>({ onMessage, onStateChange, onCommandResult, onProgress });
     useEffect(() => {
-      initRef.current = { goal, savedState, locale };
+      initRef.current = { goal, savedState, locale, milestones, isMilestonePreview };
       eventsRef.current = { onMessage, onStateChange, onCommandResult, onProgress };
     });
 

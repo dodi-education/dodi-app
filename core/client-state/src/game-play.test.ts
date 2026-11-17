@@ -18,6 +18,7 @@ import {
   createGamePlaySession,
   playGoal,
 } from "./game-play";
+import type { GameRewards } from "./game-rewards";
 import type { KidStoreState, KidStore } from "./kid-store";
 import { NO_SNAPSHOT_OFFLINE_CACHE, sealOwnSnapshot, buildSnapshotContent } from "./snapshots";
 import type { VaultState, VaultStore } from "./vault-store";
@@ -38,13 +39,13 @@ interface Call {
   body: Record<string, unknown>;
 }
 
-function setup(overrides: Partial<GamePlayInfo> = {}) {
+function setup(overrides: Partial<GamePlayInfo> = {}, extra: { rewards?: GameRewards } = {}) {
   const session = new VaultSession(new Uint8Array(32).fill(7));
   const vault = createStore(
     () => ({ session, status: "unlocked" }) as unknown as VaultState,
   ) as VaultStore;
   const kids = createStore(
-    () => ({ loadOne: async () => ({ id: KID_ID }) as Kid }) as unknown as KidStoreState,
+    () => ({ byId: {}, loadOne: async () => ({ id: KID_ID }) as Kid }) as unknown as KidStoreState,
   ) as KidStore;
 
   const calls: Call[] = [];
@@ -77,7 +78,7 @@ function setup(overrides: Partial<GamePlayInfo> = {}) {
   };
   const logActivity = vi.fn();
 
-  const sandbox = { notifySuccess: vi.fn(), requestSaveState: vi.fn() };
+  const sandbox = { notifySuccess: vi.fn(), requestSaveState: vi.fn(), sendCommand: vi.fn() };
   const host: GamePlayHost = {
     sandbox: () => sandbox,
     assistanceCount: () => 2,
@@ -87,6 +88,7 @@ function setup(overrides: Partial<GamePlayInfo> = {}) {
     onGameError: vi.fn(),
     onGameTextRequest: vi.fn(),
     onGameVoiceRequest: vi.fn(),
+    onRewardGranted: vi.fn(),
   };
 
   const info: GamePlayInfo = {
@@ -122,6 +124,7 @@ function setup(overrides: Partial<GamePlayInfo> = {}) {
       },
       playSync,
       logActivity,
+      rewards: extra.rewards,
     },
     info,
     host,
@@ -387,5 +390,85 @@ describe("opening a game", () => {
       snapshot: { id: "snap-1", gameId: null },
       inlineContext: { title: "Castle", description: "Build" },
     });
+  });
+});
+
+describe("milestones", () => {
+  const SOURCE = {
+    id: GAME_ID,
+    milestones: { v: 1, items: [{ key: "door-01" }] },
+    is_system: false,
+    publication_requested_at: null,
+  };
+  const LOADED = [
+    { key: "door-01", isReleased: true, reward: { assetId: "a1", name: "Hat", socket: "socket_head_top", updatedAt: "u" } },
+  ];
+  const reached = (key: string) =>
+    ({ type: "game:event", token: "t", payload: { event: "milestone_reached", key } }) as unknown as GameToParentMessage;
+
+  function fakeRewards(result: "granted" | "already_claimed" | "not_available" | "failed") {
+    return {
+      load: vi.fn(async () => LOADED),
+      statesFor: vi.fn(() => [{ key: "door-01", isAvailable: true, isClaimed: false }]),
+      claim: vi.fn(async () => ({ result, reward: LOADED[0]!.reward })),
+    } satisfies GameRewards;
+  }
+
+  it("loads init states, claims on milestone_reached and shows the reveal", async () => {
+    const rewards = fakeRewards("granted");
+    const { playSession, sandbox, host } = setup(
+      { capabilities: ["milestones"], milestoneSource: SOURCE },
+      { rewards },
+    );
+    expect(await playSession.loadMilestones()).toEqual([{ key: "door-01", isAvailable: true, isClaimed: false }]);
+    playSession.handleMessage(reached("door-01"));
+    await vi.waitFor(() => expect(sandbox.sendCommand).toHaveBeenCalled());
+    expect(sandbox.sendCommand).toHaveBeenCalledWith({
+      type: "set_milestone_result",
+      payload: { key: "door-01", result: "granted" },
+    });
+    expect(host.onRewardGranted).toHaveBeenCalledWith(LOADED[0]!.reward);
+  });
+
+  it("answers without a reveal when it was claimed already", async () => {
+    const rewards = fakeRewards("already_claimed");
+    const { playSession, sandbox, host } = setup({ capabilities: ["milestones"], milestoneSource: SOURCE }, { rewards });
+    await playSession.loadMilestones();
+    playSession.handleMessage(reached("door-01"));
+    await vi.waitFor(() => expect(sandbox.sendCommand).toHaveBeenCalled());
+    expect(host.onRewardGranted).not.toHaveBeenCalled();
+  });
+
+  it("ignores the event without the capability", async () => {
+    const rewards = fakeRewards("granted");
+    const { playSession, sandbox } = setup({ capabilities: [], milestoneSource: SOURCE }, { rewards });
+    await playSession.loadMilestones();
+    playSession.handleMessage(reached("door-01"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(rewards.claim).not.toHaveBeenCalled();
+    expect(sandbox.sendCommand).not.toHaveBeenCalled();
+  });
+
+  it("grants nothing in a snapshot session", async () => {
+    const rewards = fakeRewards("granted");
+    const { playSession, sandbox } = setup(
+      {
+        capabilities: ["milestones"],
+        milestoneSource: SOURCE,
+        snapshot: { id: "s1", savedState: {}, gameId: GAME_ID },
+      },
+      { rewards },
+    );
+    expect(await playSession.loadMilestones()).toBeUndefined();
+    playSession.handleMessage(reached("door-01"));
+    await vi.waitFor(() => expect(sandbox.sendCommand).toHaveBeenCalled());
+    expect(sandbox.sendCommand.mock.calls[0]![0].payload.result).toBe("not_available");
+    expect(rewards.claim).not.toHaveBeenCalled();
+  });
+
+  it("carries the row's milestone fields into play props only when declared", () => {
+    const row = { id: GAME_ID, metadata: {}, milestones: SOURCE.milestones, is_system: false, publication_requested_at: null };
+    expect(gamePlayPropsFromGame(row as never).milestoneSource).toMatchObject({ id: GAME_ID });
+    expect(gamePlayPropsFromGame({ ...row, milestones: {} } as never).milestoneSource).toBeUndefined();
   });
 });

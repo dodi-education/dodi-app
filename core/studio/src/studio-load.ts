@@ -5,6 +5,7 @@
  */
 
 import { coerceProgressKind, coerceSuccessCriteria } from "@dodi/games/game-spec";
+import { parseMilestones } from "@dodi/games/milestones";
 import { isUnbuiltBundle } from "@dodi/games/placeholder";
 import type { Game } from "@dodi/types/database";
 import type { GameMetadata } from "@dodi/types/games";
@@ -56,6 +57,7 @@ export function studioGameFromRow(game: Game, sharing: StudioGameSharing): Studi
     generateBackgroundImage: Boolean(metadata.generateBackgroundImage),
     generatePreviewImage: Boolean(metadata.generatePreviewImage),
     capabilities: metadata.capabilities ?? [],
+    milestones: parseMilestones(game.milestones),
     previewImage: game.preview_image,
     // Sealed prior conversation: the studio unseals it to resume editing.
     agentTranscriptEnc: game.agent_transcript_enc,

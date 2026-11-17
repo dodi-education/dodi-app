@@ -386,6 +386,39 @@ export const STANDARD_TOOLS: StandardTool[] = [
       "implement generate_voice yourself. Declare 'generate_voice' in capabilities to support this.",
   },
 
+  // ── Milestones and rewards (game-initiated; never a voice tool) ──
+  {
+    name: "milestones",
+    kind: "client",
+    voiceExposed: false,
+    declarable: true,
+    deliveryCommand: "set_milestone_result",
+    description:
+      "Game→app report: the child reached one of the game's declared milestones (a calendar " +
+      "door, a level). The app decides whether it counts and grants any reward.",
+    parameters: {
+      type: "object",
+      properties: {
+        key: { type: "string", description: "The milestone's key, as declared." },
+      },
+      required: ["key"],
+    },
+    implementationNote:
+      "For games with milestones you declared in write_game_code (doors of an Advent calendar, " +
+      "levels). The APP owns them: dodi:init's payload.milestones lists each one as " +
+      "{ key, label, isAvailable, isClaimed } for this child. Draw every milestone from it: " +
+      "isAvailable false = locked (not yet, e.g. a future door; never let the child open it), " +
+      "isClaimed true = already reached (show it opened). Never decide availability from your own " +
+      "clock. When the child has finished a milestone's activity, post game:event { event: " +
+      "'milestone_reached', key: '<key>' } once and wait for the app's set_milestone_result " +
+      "command { key, result }: result is 'granted' (the app shows the reward itself, just mark " +
+      "it opened), 'already_claimed' (mark opened), 'not_available' (keep it locked), 'preview' " +
+      "(a preview where nothing is granted: mark opened for this session only) or 'failed' (try " +
+      "again later; keep it reachable). Never show or name rewards yourself. If dodi:init has NO " +
+      "milestones field, the app is too old for milestones: show a short friendly notice to " +
+      "update the app instead of the milestones. Declare 'milestones' in capabilities.",
+  },
+
   // ── Universal ──
   {
     name: "restart_game",

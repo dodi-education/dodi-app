@@ -347,10 +347,23 @@ export class CharacterStage {
     return this.accessories.get(name)?.visible ?? false;
   }
 
-  /** The pose's accessories plus the look's. */
+  /**
+   * The pose's accessories plus the look's. A pose's accessory wins its
+   * socket (the muted pose's headphones): a look accessory on the same socket
+   * hides meanwhile instead of rendering through it.
+   */
   private showAccessories(): void {
+    const posed = new Set(this.pose?.accessories ?? []);
+    const posedSockets = new Set<THREE.Object3D>();
+    for (const name of posed) {
+      const socket = this.accessories.get(name)?.parent;
+      if (socket) posedSockets.add(socket);
+    }
     for (const [name, accessory] of this.accessories) {
-      accessory.visible = (this.pose?.accessories.includes(name) ?? false) || this.look.accessories.includes(name);
+      const isPosed = posed.has(name);
+      const isWorn = this.look.accessories.includes(name);
+      const isCovered = !isPosed && accessory.parent !== null && posedSockets.has(accessory.parent);
+      accessory.visible = isPosed || (isWorn && !isCovered);
     }
   }
 

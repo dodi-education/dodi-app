@@ -12,6 +12,11 @@
  */
 
 import { validateGameCode } from "@dodi/games/agent-validator";
+import {
+  parseMilestones,
+  previewMilestoneStates,
+  type RewardAssetOption,
+} from "@dodi/games/milestones";
 import { coerceProgressKind, coerceSuccessCriteria } from "@dodi/games/game-spec";
 import { stripTranslationsToSource } from "@dodi/games/translations";
 import {
@@ -155,6 +160,12 @@ export interface RunGameAgentParams {
    */
   onViewGame?: (input: RenderGameInput) => Promise<RenderGameOutput | null>;
   /**
+   * Client-injected listing of the family's reward accessories (the studio's
+   * rewardAssets port). Presence enables list_reward_assets and rewards on
+   * milestones. Throws on failure (the tool reports it to the model).
+   */
+  onListRewardAssets?: () => Promise<RewardAssetOption[]>;
+  /**
    * Called at every turn boundary with the full loop state, so a build that the
    * OS or a reload interrupts can continue from its last completed turn instead
    * of starting over. The checkpoint carries the whole transcript (prompts,
@@ -188,11 +199,13 @@ const TOOL_STATE_KEYS = [
   "viewGameCalls",
   "viewGameFailed",
   "lastViewHadLayoutIssues",
+  "rewardAssets",
 ] as const satisfies readonly (keyof ToolContext)[];
 
 export type ToolRunState = Pick<ToolContext, (typeof TOOL_STATE_KEYS)[number]>;
 
-export const AGENT_CHECKPOINT_VERSION = 1;
+// 2: LastWriteResult and currentMeta carry milestones; tool state rewardAssets.
+export const AGENT_CHECKPOINT_VERSION = 2;
 
 /**
  * Everything needed to continue a game build after its last completed model
@@ -361,6 +374,7 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
     onGeneratePreviewImage,
     hasExistingPreviewImage,
     onViewGame,
+    onListRewardAssets,
     onCheckpoint,
     resumeFrom,
   } = params;
@@ -416,6 +430,7 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
       uploadedImages: Boolean(goalPayload.images?.length),
       previewImage: Boolean(onGeneratePreviewImage),
       viewGame: Boolean(onViewGame),
+      rewardAssets: Boolean(onListRewardAssets),
     }),
     onActivity: emitActivity,
     signal,
@@ -431,6 +446,7 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
     referenceImages: goalPayload.images,
     renderGame: onViewGame,
     perspective: goalPayload.perspective ?? null,
+    listRewardAssets: onListRewardAssets,
   };
   if (task.taskType === "update_game") {
     const payload = task.payload as UpdateGamePayload;
@@ -451,6 +467,7 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
       successCriteria: coerceSuccessCriteria(meta?.successCriteria),
       changeSummary: "",
       capabilities: meta?.capabilities ?? [],
+      milestones: parseMilestones(meta?.milestones) ?? null,
     };
     if (extracted.dataUrl) toolContext.carriedBackgroundImage = extracted.dataUrl;
   }
@@ -684,6 +701,7 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
     progressKind: lastWrite!.progressKind,
     requiredMetrics: lastWrite!.successCriteria.requiredMetrics,
     capabilities: lastWrite!.capabilities,
+    milestoneKeys: lastWrite!.milestones?.items.map((m) => m.key) ?? [],
     requireTranslations: true,
     // "Image available": generated this run, or carried AND still referenced (a
     // carried background may be dropped deliberately — never an error).
@@ -746,9 +764,11 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
       checkAborted();
       emitStep("visual_check");
       const background = toolContext.freshBackgroundImage ?? toolContext.carriedBackgroundImage;
+      const milestoneStates = previewMilestoneStates(lastWrite.milestones);
       const output = await onViewGame({
         code: background ? injectBackgroundImage(lastWrite.code, background) : lastWrite.code,
         steps: [],
+        ...(milestoneStates ? { milestones: milestoneStates } : {}),
       }).catch(() => null);
       const hasFindings =
         output !== null &&
@@ -816,6 +836,7 @@ export async function runGameAgent(params: RunGameAgentParams): Promise<AgentCod
     successCriteria: lastWrite.successCriteria,
     progressKind: lastWrite.progressKind,
     changeSummary: lastWrite.changeSummary,
+    milestones: lastWrite.milestones,
     validationPassed: finalValidation.valid,
     iterationCount,
     validationRetries,

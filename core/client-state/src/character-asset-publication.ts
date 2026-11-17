@@ -29,6 +29,8 @@ export interface AssetPublicationStatus {
   published_at: string | null;
   rejected_at: string | null;
   rejection_reason: string | null;
+  /** Published as a game reward (absent from older platforms: false). */
+  is_reward?: boolean;
 }
 
 export type AssetPublicationFailure =
@@ -78,6 +80,10 @@ export interface AssetPublicationInput {
   description: string;
   /** A normalized handle to claim first, when the account has none. */
   handle?: string;
+  /** Publish as a game reward: hidden from the Discover list, unlocked by playing. */
+  isReward?: boolean;
+  /** Translated names by locale. */
+  nameTranslations?: Record<string, string>;
 }
 
 export interface AssetPublicationsState {
@@ -170,6 +176,8 @@ export function createAssetPublicationStore({
             description: input.description.trim().slice(0, ASSET_PUBLICATION_DESCRIPTION_MAX_LENGTH),
             glbBase64: bytesToBase64(bytes),
             previewImage: null,
+            ...(input.isReward ? { isReward: true } : {}),
+            ...(input.nameTranslations ? { nameTranslations: input.nameTranslations } : {}),
           }),
         });
         if (!res.ok) throw await failureOf(res);

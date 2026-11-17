@@ -114,3 +114,38 @@ describe("createSandboxHost", () => {
     host.dispose();
   });
 });
+
+describe("createSandboxHost milestones", () => {
+  const MILESTONES = [{ key: "door-01", isAvailable: true, isClaimed: false }];
+
+  function milestoneHost(isMilestonePreview: boolean) {
+    const sent: ParentToGameMessage[] = [];
+    const host = createSandboxHost({
+      gameId: "game-1",
+      post: (message) => {
+        sent.push(message);
+        return true;
+      },
+      init: () => ({ milestones: MILESTONES, isMilestonePreview }),
+      events: () => ({}),
+    });
+    host.sendInit();
+    const token = (sent[0] as { token: string }).token;
+    host.receive({ type: "game:ready", token, payload: { capabilities: ["milestones"] } });
+    host.receive({ type: "game:event", token, payload: { event: "milestone_reached", key: "door-01" } });
+    host.dispose();
+    return sent;
+  }
+
+  it("delivers milestone states in dodi:init", () => {
+    expect(milestoneHost(false)[0]).toMatchObject({ payload: { milestones: MILESTONES } });
+  });
+
+  it("answers reached milestones with preview only in preview hosts", () => {
+    const commands = (sent: ParentToGameMessage[]) => sent.filter((m) => m.type === "dodi:command");
+    expect(commands(milestoneHost(false))).toEqual([]);
+    expect(commands(milestoneHost(true))).toMatchObject([
+      { payload: { command: { type: "set_milestone_result", payload: { key: "door-01", result: "preview" } } } },
+    ]);
+  });
+});

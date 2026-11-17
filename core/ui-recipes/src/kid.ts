@@ -396,6 +396,43 @@ export const playground = {
   hint: "text-[13px] font-semibold text-muted-foreground",
   row: "flex-row flex-wrap gap-2",
   webRow: "flex",
+  /**
+   * Colours, one part at a time: the part tabs carry their current colour as a
+   * dot, one swatch grid below serves the selected part.
+   */
+  partTabs: "flex-row gap-1 rounded-2xl bg-dodi-50 p-1",
+  webPartTabs: "flex",
+  partTab: "min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5",
+  webPartTab: "flex cursor-pointer transition-colors",
+  partTabActive: "bg-white",
+  partDot: "h-5 w-5 rounded-full border-2 border-white",
+  webPartDot: "shadow-sm ring-1 ring-dodi-200",
+  partText: "text-center text-[12px] font-bold text-ink-2",
+  partTextActive: "text-dodi-500",
+  /**
+   * Accessories as picture tiles (drawn from each item's 3D file), one group
+   * per slot. 70px tiles: four per row in the 372px side card and on phones
+   * from 360px wide.
+   */
+  items: "flex-row flex-wrap gap-2",
+  webItems: "flex",
+  item: "w-[70px] flex-col items-center gap-1",
+  webItem: "flex cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+  itemBox: "relative h-[70px] w-[70px] items-center justify-center rounded-2xl border-[3px] border-white bg-white",
+  webItemBox: "flex shadow-sm ring-1 ring-dodi-200 transition-transform active:scale-95",
+  itemBoxSelected: "border-dodi-500",
+  itemImage: "h-full w-full",
+  webItemImage: "object-contain",
+  /** While the picture is drawn. */
+  itemLoading: "h-8 w-8 rounded-full bg-dodi-50",
+  webItemLoading: "animate-pulse motion-reduce:animate-none",
+  /** No picture (no WebGL, a broken file): the name inside the tile. */
+  itemFallback: "px-1 text-center text-[11px] font-bold text-ink",
+  itemBadge: "absolute right-0.5 top-0.5 h-[18px] w-[18px] items-center justify-center rounded-full bg-dodi-500",
+  webItemBadge: "flex text-white",
+  itemBadgeIcon: 12,
+  itemName: "w-full text-center text-[11px] font-bold text-ink-2",
+  webItemName: "truncate",
   swatch: "h-11 w-11 rounded-full border-[3px] border-white",
   webSwatch: "cursor-pointer shadow-sm ring-1 ring-dodi-200 transition-transform active:scale-95",
   swatchSelected: "border-dodi-500",

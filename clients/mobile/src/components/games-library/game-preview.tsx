@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { isSharingAdded } from "@dodi/client-state/game-sharing";
+import { localDateOf, parseMilestones, previewMilestoneStates } from "@dodi/games/milestones";
 import type { DiscoverGameDetail, GameSharingState } from "@dodi/types/games";
 import { gamePreview as g } from "@dodi/ui-recipes";
 
@@ -88,7 +89,14 @@ export function GamePreview({
           accessibilityElementsHidden={view !== "preview"}
           importantForAccessibility={view === "preview" ? "auto" : "no-hide-descendants"}
         >
-          <GameStage gameId={detail.id} codeBundle={detail.code_bundle} locale={locale} />
+          <GameStage
+            gameId={detail.id}
+            codeBundle={detail.code_bundle}
+            locale={locale}
+            // Doors by today's date; a parent's preview never grants anything.
+            milestones={previewMilestoneStates(parseMilestones(detail.milestones), localDateOf(new Date()))}
+            isMilestonePreview
+          />
         </ScrollView>
       ) : null}
 

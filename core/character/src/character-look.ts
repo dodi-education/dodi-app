@@ -7,6 +7,7 @@ import {
   isAccessoryName,
   isCharacterModelId,
   isCustomAssetRef,
+  accessorySocketOf,
   type AccessoryRef,
   type CharacterModelRef,
 } from "./character-catalog";
@@ -113,4 +114,33 @@ export function shadeFor(base: string, defaultBase?: string, defaultShade?: stri
     return toHex(color.map((c, i) => c * (from[i] > 0 ? Math.min(1, to[i] / from[i]) : 0.75)) as [number, number, number]);
   }
   return toHex(color.map((c) => c * 0.75) as [number, number, number]);
+}
+
+/**
+ * The look wearing `accessory`, one accessory per socket: whatever sat on the
+ * same socket comes off. `customSockets` maps custom accessory ids to their
+ * sockets (an unknown socket replaces nothing).
+ */
+export function withAccessoryWorn(
+  look: CompanionLook,
+  accessory: AccessoryRef,
+  customSockets?: ReadonlyMap<string, string>,
+): CompanionLook {
+  const socket = accessorySocketOf(accessory, customSockets);
+  const others = look.accessories.filter(
+    (a) => a !== accessory && (socket === null || accessorySocketOf(a, customSockets) !== socket),
+  );
+  return { ...look, accessories: [...others, accessory] };
+}
+
+/** Put `accessory` on (see withAccessoryWorn), or take it off when it is worn. */
+export function withAccessoryToggled(
+  look: CompanionLook,
+  accessory: AccessoryRef,
+  customSockets?: ReadonlyMap<string, string>,
+): CompanionLook {
+  if (look.accessories.includes(accessory)) {
+    return { ...look, accessories: look.accessories.filter((a) => a !== accessory) };
+  }
+  return withAccessoryWorn(look, accessory, customSockets);
 }

@@ -14,6 +14,8 @@
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import type { RenderGameInput } from "@dodi/ai/game-agent-tools";
+import { rewardAssetOptions } from "@dodi/client-state/character-asset-store";
 import { createExecutionResolver } from "@dodi/client-state/resolve-execution";
 import { createTelemetry } from "@dodi/client-state/telemetry";
 import type { ProvidersStore } from "@dodi/client-state/providers-store";
@@ -30,6 +32,9 @@ import { SCREENSHOT_BOUND } from "@dodi/studio/build-runner";
 import type { BuildRenderer, CheckpointStore, ScreenshotPort } from "@dodi/studio/ports";
 import type { StudioSessionPorts } from "@dodi/studio/studio-session";
 import type { AIProviderId } from "@dodi/types/ai";
+import type { CharacterAssetSummary } from "@dodi/types/database";
+import type { RewardAssetOption } from "@dodi/types/milestones";
+import { decryptCharacterAsset } from "@dodi/vault/character-asset-crypto";
 import { createStore } from "zustand/vanilla";
 
 import { configDir } from "../lib/config";
@@ -151,12 +156,13 @@ const renderLocally: LocalRender = async (request) => {
   }
 };
 
-async function viewLocally(input: { code: string; steps: Array<{ label: string; command?: unknown }> }) {
+async function viewLocally(input: RenderGameInput) {
   const output = await renderLocally({
     version: SCREENSHOT_CONTRACT_VERSION,
     document: buildSandboxSrcDoc(input.code),
     viewport: DEFAULT_SCREENSHOT_VIEWPORT,
     steps: input.steps.map((step) => ({ label: step.label, command: step.command as never })),
+    ...(input.milestones ? { milestones: input.milestones } : {}),
   });
   const frames = [];
   for (const frame of output.frames) {
@@ -227,7 +233,18 @@ export async function createCliStudioPorts(conn: Connection): Promise<StudioSess
     telemetry: createStudioTelemetry(createTelemetry(conn.client), () => ({})),
     games: { put: () => {}, patchLocal: () => {}, invalidate: () => {} },
     checkpoints: fileCheckpointStore(),
+    rewardAssets: { list: () => listRewardAssets(conn) },
   };
+}
+
+/** The family's own reward accessories (`reward: true` at push), opened here. */
+async function listRewardAssets(conn: Connection): Promise<RewardAssetOption[]> {
+  const rows = await conn.api<CharacterAssetSummary[]>("/api/character-assets");
+  const entries = rows.flatMap((row) => {
+    const view = decryptCharacterAsset(conn.vault, row);
+    return view ? [{ ...view, isShared: false, publisherHandle: null }] : [];
+  });
+  return rewardAssetOptions(entries);
 }
 
 /** The thinking model (publication translations) on the agent's keys. */

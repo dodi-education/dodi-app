@@ -12,6 +12,7 @@ import {
   isBridgeTokenValid,
   toJsonSafeMessage,
 } from "./bridge-protocol";
+import { previewMilestoneReply, type MilestoneState } from "./milestones";
 import type { MetricsSummary } from "./success";
 import type {
   GameCommand,
@@ -58,6 +59,13 @@ export interface SandboxInitInput {
   goal?: GameGoal;
   savedState?: GameSaveState;
   locale?: string;
+  /** Milestone states for a game declaring milestones; omitted otherwise. */
+  milestones?: MilestoneState[];
+  /**
+   * A host that grants nothing (Studio stage, previews, the public page):
+   * the host answers every reached milestone with `preview` itself.
+   */
+  isMilestonePreview?: boolean;
 }
 
 export interface SandboxHostOptions {
@@ -115,11 +123,11 @@ export function createSandboxHost({ gameId, post, init, events }: SandboxHostOpt
     isGameReady = false;
     pendingCommands = [];
     clearInitRetry();
-    const { goal, savedState, locale } = init();
+    const { goal, savedState, locale, milestones } = init();
     const message: ParentToGameMessage = {
       type: "dodi:init",
       token,
-      payload: { gameId, goal, savedState, locale },
+      payload: { gameId, goal, savedState, locale, ...(milestones ? { milestones } : {}) },
     };
     gameDebug("sandbox", `Sending dodi:init to game ${gameId} (with retry)`);
     postEnvelope(message);
@@ -201,6 +209,11 @@ export function createSandboxHost({ gameId, post, init, events }: SandboxHostOpt
     ) {
       const snapshot = (message.payload as Record<string, unknown>).snapshot;
       snapshotResolver?.(typeof snapshot === "string" && snapshot ? snapshot : null);
+    }
+
+    if (init().isMilestonePreview) {
+      const reply = previewMilestoneReply(message as GameToParentMessage);
+      if (reply) postCommand(reply);
     }
 
     if (message.type === "game:result" && message.payload.state) {

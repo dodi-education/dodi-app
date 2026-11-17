@@ -22,6 +22,7 @@
 import { sql, type ExpressionBuilder } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 
+import { parseMilestones, withoutRewards } from "@dodi/games/milestones";
 import type { Database, Game, Json } from "@dodi/types/database";
 import type {
   DiscoverGameDetail,
@@ -69,6 +70,7 @@ const DETAIL_COLUMNS = [
   "learning_goal",
   "success_definition",
   "success_criteria",
+  "milestones",
   "metadata",
 ] as const;
 
@@ -87,6 +89,7 @@ const PUBLIC_GAME_COLUMNS = [
   "learning_goal",
   "success_definition",
   "success_criteria",
+  "milestones",
   "progress_kind",
   "metadata",
   "is_active",
@@ -292,8 +295,20 @@ export async function getPublishedGameDetail(
     learning_goal: row.learning_goal,
     success_definition: row.success_definition,
     success_criteria: row.success_criteria as Json,
+    milestones: publicMilestones(row.milestones),
     metadata: row.metadata as Json,
   };
+}
+
+/**
+ * A published row's milestones as other families may see them: keys, labels
+ * and dates, never the reward ids. Rewards are released one milestone at a
+ * time through GET /api/games/[id]/rewards, so a future door's reward never
+ * leaves the server early (and a remix carries no rewards).
+ */
+export function publicMilestones(raw: Json): Json {
+  const parsed = parseMilestones(raw);
+  return parsed ? (withoutRewards(parsed) as unknown as Json) : {};
 }
 
 /**
@@ -324,6 +339,7 @@ export async function getPublishedGamePreviewImage(
 function toPublicGame(row: PublicGameRow): Game {
   return {
     ...row,
+    milestones: publicMilestones(row.milestones),
     account_id: null,
     kid_id: null,
     published_by_account_id: null,

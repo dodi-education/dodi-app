@@ -14,7 +14,8 @@ import { type AgentRunLog, restoreRunLog, startAgentRun } from "./agent-run-log"
 import type { StudioBuildInput } from "./build-runner";
 import type { CheckpointStore } from "./ports";
 
-export const STUDIO_CHECKPOINT_VERSION = 1;
+// 2: StudioBuildGame carries milestones; the agent checkpoint is v2.
+export const STUDIO_CHECKPOINT_VERSION = 2;
 
 /** Checkpoints older than this are dropped instead of offered for resume. */
 export const STUDIO_CHECKPOINT_MAX_AGE_MS = 24 * 60 * 60 * 1000;

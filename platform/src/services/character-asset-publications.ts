@@ -1,5 +1,5 @@
 import { validateCharacterAsset } from "@dodi/character/asset-validator";
-import type { CharacterAssetKind } from "@dodi/types/database";
+import type { CharacterAssetKind, Json } from "@dodi/types/database";
 
 import type { Db } from "@/lib/db";
 
@@ -37,6 +37,17 @@ export const ASSET_PUBLICATION_LIMIT = {
   windowMs: 30 * 86_400_000,
 };
 
+/**
+ * Reward accessories (published together with a game) have their own bucket:
+ * an Advent calendar alone brings 24, more than the Discover limit allows.
+ * Each one is still a human review.
+ */
+export const REWARD_PUBLICATION_LIMIT = {
+  bucket: "asset_reward_publication",
+  limit: 60,
+  windowMs: 30 * 86_400_000,
+};
+
 /** The submitter's view of a submission. */
 export interface AssetPublicationStatus {
   id: string;
@@ -45,6 +56,8 @@ export interface AssetPublicationStatus {
   published_at: string | null;
   rejected_at: string | null;
   rejection_reason: string | null;
+  /** Published as a game reward (hidden from the Discover list). */
+  is_reward: boolean;
 }
 
 /** A Discover card. */
@@ -80,6 +93,10 @@ export interface SubmitAssetPublicationInput {
   description: string;
   glbBase64: string;
   previewImage: string | null;
+  /** Publish as a game reward: hidden from the Discover list, not addable. */
+  isReward?: boolean;
+  /** Translated names by locale; `name` stays the fallback. */
+  nameTranslations?: Record<string, string>;
 }
 
 function stateOf(row: {
@@ -97,6 +114,7 @@ function toStatus(row: {
   published_at: string | null;
   rejected_at: string | null;
   rejection_reason: string | null;
+  is_reward: boolean;
 }): AssetPublicationStatus {
   return {
     id: row.id,
@@ -105,8 +123,18 @@ function toStatus(row: {
     published_at: row.published_at,
     rejected_at: row.rejected_at,
     rejection_reason: row.rejection_reason,
+    is_reward: row.is_reward,
   };
 }
+
+const STATUS_COLUMNS = [
+  "id",
+  "submitted_at",
+  "published_at",
+  "rejected_at",
+  "rejection_reason",
+  "is_reward",
+] as const;
 
 /**
  * Submit (or resubmit) a plaintext copy of the account's asset. Resubmitting
@@ -139,9 +167,13 @@ export async function submitAssetPublication(
   if (!report.isValid)
     throw new AssetPublicationError("invalid_file", report.errors);
 
+  const isReward = input.isReward === true;
+  // Only an accessory can be a reward (an avatar is not worn on a socket).
+  if (isReward && source.kind !== "accessory") throw new AssetPublicationError("kind_mismatch");
+
   const limit = await consumeRateLimit(db, {
     accountId: input.accountId,
-    ...ASSET_PUBLICATION_LIMIT,
+    ...(isReward ? REWARD_PUBLICATION_LIMIT : ASSET_PUBLICATION_LIMIT),
     now,
   });
   if (!limit.allowed) throw new AssetPublicationError("limit_reached");
@@ -155,6 +187,8 @@ export async function submitAssetPublication(
     glb_base64: bytes.toString("base64"),
     byte_size: bytes.byteLength,
     preview_image: input.previewImage,
+    is_reward: isReward,
+    name_translations: (input.nameTranslations ?? {}) as Json,
     submitted_at: now.toISOString(),
     published_at: null,
     rejected_at: null,
@@ -173,13 +207,7 @@ export async function submitAssetPublication(
         .where("source_asset_id", "is not", null)
         .doUpdateSet(values),
     )
-    .returning([
-      "id",
-      "submitted_at",
-      "published_at",
-      "rejected_at",
-      "rejection_reason",
-    ])
+    .returning(STATUS_COLUMNS)
     .executeTakeFirstOrThrow();
   return toStatus(row);
 }
@@ -191,13 +219,7 @@ export async function getAssetPublicationStatus(
 ): Promise<AssetPublicationStatus | null> {
   const row = await db
     .selectFrom("published_character_assets")
-    .select([
-      "id",
-      "submitted_at",
-      "published_at",
-      "rejected_at",
-      "rejection_reason",
-    ])
+    .select(STATUS_COLUMNS)
     .where("source_asset_id", "=", sourceAssetId)
     .where("account_id", "=", accountId)
     .executeTakeFirst();
@@ -235,6 +257,8 @@ export interface PendingAssetPublication {
   submitted_at: string;
   publisher_handle: string | null;
   account_id: string;
+  /** Submitted as a game reward (hidden from the Discover list once live). */
+  is_reward: boolean;
 }
 
 /** The review queue, oldest first. Ops only (it names the account). */
@@ -255,6 +279,7 @@ export async function listPendingAssetPublications(
       "p.preview_image",
       "p.submitted_at",
       "p.account_id",
+      "p.is_reward",
       "a.publication_handle as publisher_handle",
     ])
     .where("p.published_at", "is", null)
@@ -371,6 +396,8 @@ export async function listPublishedAssets(
       "s.account_id as added_by",
     ])
     .where("p.published_at", "is not", null)
+    // Rewards are won by playing their game, never picked from the list.
+    .where("p.is_reward", "=", false)
     .orderBy("p.published_at", "desc")
     .limit(Math.min(options.limit ?? 60, 100));
   if (options.kind) query = query.where("p.kind", "=", options.kind);
@@ -403,7 +430,14 @@ export async function addSharedAsset(
   accountId: string,
   id: string,
 ): Promise<void> {
-  const live = await getPublishedAssetFile(serviceDb, id);
+  const live = await serviceDb
+    .selectFrom("published_character_assets")
+    .select("id")
+    .where("id", "=", id)
+    .where("published_at", "is not", null)
+    .where("is_reward", "=", false)
+    .executeTakeFirst();
+  // A reward is unlocked by playing its game, never added directly.
   if (!live) throw new AssetPublicationError("not_found");
   await db
     .insertInto("character_asset_sharings")

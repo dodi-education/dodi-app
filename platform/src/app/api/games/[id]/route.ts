@@ -41,6 +41,10 @@ const UpdateGameSchema = z.object({
   success_criteria: z
     .union([z.string().max(50_000), z.record(z.string(), z.unknown())])
     .optional(),
+  // Declared milestones: sealed like success_criteria on private games.
+  milestones: z
+    .union([z.string().max(50_000), z.record(z.string(), z.unknown())])
+    .optional(),
   preview_image: z.string().max(2_000_000).nullable().optional(),
   progress_kind: z.enum(["goal", "open"]).optional(),
   // enc:v1: sealed studio conversation transcript (server stays blind).
@@ -163,6 +167,7 @@ export async function PATCH(
       audience,
       metadata: rawMetadata,
       success_criteria: rawCriteria,
+      milestones: rawMilestones,
       create_version: createVersion,
       restore_version_id: restoreVersionId,
       ...columnUpdates
@@ -195,6 +200,9 @@ export async function PATCH(
     // sealed; progress_kind flows through as a plain column.
     if (rawCriteria !== undefined) {
       updates.success_criteria = toJsonbValue(rawCriteria);
+    }
+    if (rawMilestones !== undefined) {
+      updates.milestones = toJsonbValue(rawMilestones);
     }
 
     // No bundle sanitizing here: the code is ciphertext. The studio sanitizes

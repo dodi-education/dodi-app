@@ -11,6 +11,8 @@
  */
 import type { Insertable, Selectable, Updateable } from "kysely";
 
+import type { UnlockedAssets } from "./milestones";
+
 import type { DB } from "./database.generated";
 
 export type {
@@ -106,6 +108,11 @@ export type Kid = Omit<Row<"kids">, "avatar_config"> & {
   companions: KidCompanion[];
   /** enc:v1: ciphertext on the wire; the decrypted { color, avatar } object client-side. */
   avatar_config: Json | null;
+  /**
+   * Client-only: the opened unlocked_assets_enc (decryptKid), the rewards this
+   * kid unlocked by playing. Absent until decrypted; empty when none.
+   */
+  unlocked_assets?: UnlockedAssets;
 };
 export type Persona = Row<"personas">;
 export type Game = Row<"games">;

@@ -2,7 +2,7 @@
  * Client-side encrypt/decrypt for a game's content fields, via a VaultSession.
  *
  * Encrypted: title, description, code_bundle, markdown, learning_goal,
- * success_definition, success_criteria and preview_image — sealed under the
+ * success_definition, success_criteria, milestones and preview_image — sealed under the
  * account VMK so the server stays blind. `game_versions.code_bundle` inherits
  * the state for free: the service copies `games.code_bundle` verbatim into the
  * history, so ciphertext in means ciphertext stored.
@@ -47,8 +47,24 @@ export function decryptGame(session: VaultSession, row: Game): Game {
     learning_goal: session.decryptField(row.learning_goal) ?? "",
     success_definition: session.decryptField(row.success_definition) ?? "",
     success_criteria: decryptCriteria(session, row.success_criteria),
+    // Older cached rows (offline cache) predate the column.
+    milestones: decryptMilestones(session, row.milestones ?? {}),
     preview_image: session.decryptField(row.preview_image),
   };
+}
+
+/**
+ * `milestones` follows success_criteria (jsonb holding an enc:v1: string
+ * scalar when sealed). A record that does not open reads as "no milestones"
+ * (`{}`) rather than taking the game down.
+ */
+function decryptMilestones(session: VaultSession, raw: Json): Json {
+  if (typeof raw !== "string") return raw;
+  try {
+    return session.decryptJson<Json>(raw) ?? {};
+  } catch {
+    return {};
+  }
 }
 
 /** Decrypt a version-history row (diff / restore preview). */
@@ -81,6 +97,8 @@ export interface GameContentFields {
   success_definition?: string;
   /** Plain criteria object in; sealed `enc:v1:` JSON string out. */
   success_criteria?: Json | null;
+  /** Plain Milestones object (or `{}` for none) in; sealed `enc:v1:` JSON string out. */
+  milestones?: Json;
   preview_image?: string | null;
 }
 
@@ -113,6 +131,9 @@ export function encryptGameFields<T extends GameContentFields>(
   if (out.success_criteria != null && typeof out.success_criteria === "object") {
     out.success_criteria = session.encryptJson(out.success_criteria);
   }
+  if (out.milestones != null && typeof out.milestones === "object") {
+    out.milestones = session.encryptJson(out.milestones);
+  }
   if (typeof out.preview_image === "string") {
     out.preview_image = session.encryptField(out.preview_image);
   }
@@ -128,6 +149,7 @@ export interface GameCreateFields {
   learningGoal?: string;
   successDefinition?: string;
   successCriteria?: Json | null;
+  milestones?: Json;
   previewImage?: string | null;
 }
 
@@ -155,6 +177,9 @@ export function encryptGameCreateFields<T extends GameCreateFields>(
   }
   if (out.successCriteria != null && typeof out.successCriteria === "object") {
     out.successCriteria = session.encryptJson(out.successCriteria);
+  }
+  if (out.milestones != null && typeof out.milestones === "object") {
+    out.milestones = session.encryptJson(out.milestones);
   }
   if (typeof out.previewImage === "string") {
     out.previewImage = session.encryptField(out.previewImage);

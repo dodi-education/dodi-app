@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type GameSandboxHandle } from "@/components/games/game-sandbox";
 import { GameStage } from "@/components/games/game-stage";
 import { GameViewShell } from "@/components/games/game-view-shell";
+import { RewardReveal } from "@/components/games/reward-reveal";
 import { Icon } from "@/components/shared/icon";
 import { KidButton } from "@/components/kid/kid-button";
 import type { GameAssistantAction } from "@/components/dodi/dodi-full-game";
@@ -16,10 +17,13 @@ import { cn } from "@/lib/utils";
 import {
   type CapturedSnapshot,
   type GamePlayInfo,
+  type MilestoneSource,
   createGamePlaySession,
   playGoal,
 } from "@dodi/client-state/game-play";
+import type { RewardInfo } from "@dodi/client-state/game-rewards";
 import { gameDebug } from "@dodi/games/debug";
+import type { MilestoneState } from "@dodi/games/milestones";
 import type { ProgressKind, SuccessCriteria } from "@dodi/games/success";
 import { gamePlayActions } from "@dodi/ui-recipes";
 import { useDodiContext } from "@/hooks/use-dodi-context";
@@ -56,6 +60,8 @@ interface GamePlayViewProps {
   snapshot?: { id: string; savedState: GameSaveState; gameId: string | null };
   /** Game title/description for snapshot play (the `title` prop then carries the snapshot title). */
   inlineContext?: { title: string; description: string };
+  /** The row's milestone fields, for a game declaring milestones. */
+  milestoneSource?: MilestoneSource;
 }
 
 export function GamePlayView({
@@ -73,6 +79,7 @@ export function GamePlayView({
   drawingStyle,
   snapshot,
   inlineContext,
+  milestoneSource,
 }: GamePlayViewProps) {
   const t = useTranslations("games");
   const tSnapshots = useTranslations("snapshots");
@@ -161,6 +168,7 @@ export function GamePlayView({
       goal,
       snapshot,
       inlineContext,
+      milestoneSource,
     }),
     [
       gameId,
@@ -174,6 +182,7 @@ export function GamePlayView({
       goal,
       snapshot,
       inlineContext,
+      milestoneSource,
     ],
   );
   const [playSession] = useState(() =>
@@ -229,7 +238,10 @@ export function GamePlayView({
   const [autosave, setAutosave] = useState<{
     checked: boolean;
     savedState?: GameSaveState;
+    /** For dodi:init, loaded with the slot (games declaring milestones). */
+    milestones?: MilestoneState[];
   }>(() => ({ checked: isSnapshotSession }));
+  const [reward, setReward] = useState<RewardInfo | null>(null);
   const autosaveCheckedRef = useRef(isSnapshotSession);
 
   useEffect(() => {
@@ -247,10 +259,13 @@ export function GamePlayView({
     let cancelled = false;
     void (async () => {
       // Unreadable slot → undefined: play fresh; the next autosave overwrites it.
-      const savedState = await playSession.loadAutosave(vaultSession);
+      const [savedState, milestones] = await Promise.all([
+        playSession.loadAutosave(vaultSession),
+        playSession.loadMilestones(),
+      ]);
       if (cancelled) return;
       autosaveCheckedRef.current = true;
-      setAutosave({ checked: true, savedState });
+      setAutosave({ checked: true, savedState, milestones });
     })();
     return () => {
       cancelled = true;
@@ -265,7 +280,11 @@ export function GamePlayView({
   const [resetNonce, setResetNonce] = useState(0);
   const handleResetGame = useCallback((): void => {
     setGameError(null);
-    setAutosave({ checked: true });
+    // Fresh state, but the milestones stay what the kid reached.
+    setAutosave((current) => ({ checked: true, milestones: current.milestones }));
+    void playSession.loadMilestones().then((milestones) =>
+      setAutosave((current) => ({ ...current, milestones })),
+    );
     setResetNonce((nonce) => nonce + 1);
     playSession.restartFresh();
   }, [playSession]);
@@ -399,6 +418,7 @@ export function GamePlayView({
       onGameError: setGameError,
       onGameTextRequest: (request) => companion.handleGameTextRequest(request),
       onGameVoiceRequest: (text) => companion.handleGameVoiceRequest(text),
+      onRewardGranted: setReward,
     });
   }, [playSession, requestSnapshot, t, companion]);
 
@@ -478,22 +498,28 @@ export function GamePlayView({
       {/* The stage mounts only after the autosave slot was checked, so the
           sandbox init already carries the restored state. */}
       {autosave.checked && (
-        <GameStage
-          key={resetNonce}
-          sandboxRef={sandboxRef}
-          stageRef={stageCardRef}
-          gameId={gameId}
-          codeBundle={codeBundle}
-          goal={goal}
-          savedState={snapshot?.savedState ?? autosave.savedState}
-          locale={locale}
-          align="start"
-          reserved={STAGE.reservedKid}
-          onStateChange={handleStateChange}
-          onCommandResult={handleCommandResult}
-          onProgress={playSession.handleProgress}
-          onMessage={handleSandboxMessage}
-        />
+        <div className="relative">
+          <GameStage
+            key={resetNonce}
+            sandboxRef={sandboxRef}
+            stageRef={stageCardRef}
+            gameId={gameId}
+            codeBundle={codeBundle}
+            goal={goal}
+            savedState={snapshot?.savedState ?? autosave.savedState}
+            locale={locale}
+            milestones={autosave.milestones}
+            align="start"
+            reserved={STAGE.reservedKid}
+            onStateChange={handleStateChange}
+            onCommandResult={handleCommandResult}
+            onProgress={playSession.handleProgress}
+            onMessage={handleSandboxMessage}
+          />
+          {reward && (
+            <RewardReveal kidId={kidId} reward={reward} onClose={() => setReward(null)} />
+          )}
+        </div>
       )}
 
       {flash && (
