@@ -8,9 +8,12 @@ will (the accessory's origin on the socket its manifest names), then checks,
 at rest, through every clip (sampled over its whole loop) and with the jaw
 wide open:
 
-- it touches the head: its closest point is within TOUCH of the skin;
+- it touches what carries it: its closest point is within TOUCH of the head
+  (the body for ``socket_back``, the head or body for ``socket_neck``);
 - nothing of it is buried deeper than BURIED in any part of the character
-  (cushions and rims may press in a little, by design);
+  (cushions and rims may press in a little, by design; which side of the skin
+  a point is on is told by ``kit.Skin.gap``, also next to sharp tips and
+  creases);
 - it keeps CLEARANCE from the antennae, the rigid parts it could collide with;
 - a part whose node extras carry ``clearance`` (metres) keeps at least that
   gap from the character's skin, e.g. the glasses' rims in front of the face.
@@ -94,11 +97,11 @@ def play(clip: str | None, frame: float, jaw: float = 0.0) -> None:
 
 def surface(objects: list[bpy.types.Object]) -> BVHTree:
     """One world-space tree over the evaluated (posed) meshes."""
-    return surface_owned(objects)[0]
+    return surface_owned(objects)[0].tree
 
 
-def surface_owned(objects: list[bpy.types.Object]) -> tuple[BVHTree, list[str]]:
-    """The tree plus, per polygon, the name of the part it belongs to (to say what an accessory hits)."""
+def surface_owned(objects: list[bpy.types.Object]) -> tuple[kit.Skin, list[str]]:
+    """The surface plus, per polygon, the name of the part it belongs to (to say what an accessory hits)."""
     depsgraph = bpy.context.evaluated_depsgraph_get()
     verts, polys, owners = [], [], []
     for obj in objects:
@@ -109,7 +112,7 @@ def surface_owned(objects: list[bpy.types.Object]) -> tuple[BVHTree, list[str]]:
         polys += [[base + i for i in p.vertices] for p in mesh.polygons]
         owners += [obj.name] * len(mesh.polygons)
         evaluated.to_mesh_clear()
-    return BVHTree.FromPolygons(verts, polys), owners
+    return kit.Skin(verts, polys), owners
 
 
 def points(objects: list[bpy.types.Object]) -> list:
@@ -133,7 +136,9 @@ def check(accessory_path: str, character: list, all_poses: list) -> int:
     accessory = [o for o in root.children_recursive if o.type == "MESH"]
     kept = [(o, float(o["clearance"])) for o in accessory if "clearance" in o]
     skin = [o for o in character if not all(m.get("unlit") for m in o.data.materials)]  # not the face pictures
-    head = [o for o in skin if o.name in ("head", "hood")]
+    # What the accessory rests on: the head, or the body for a backpack; a collar may rest on either.
+    carriers = {"socket_back": ("body",), "socket_neck": ("head", "hood", "body")}.get(manifest["socket"], ("head", "hood"))
+    head = [o for o in skin if o.name in carriers]
     antennae = [o for o in skin if o.name.startswith("antenna")]
 
     failures = 0
@@ -145,22 +150,21 @@ def check(accessory_path: str, character: list, all_poses: list) -> int:
         for p, part in named_points(accessory):
             location, normal, _index, dist = near_head.find_nearest(p)
             touch = min(touch, dist)
-            location, normal, index, dist = anywhere.find_nearest(p)
-            depth = (p - location).dot(normal)
+            depth, index = anywhere.gap(p)  # negative: that far inside
             if depth < buried:
                 buried, culprit = depth, f"its {part} into the {owners[index]}"
             if rods is not None:
                 clearance = min(clearance, rods.find_nearest(p)[3])
         problems = []
         if touch > TOUCH:
-            problems.append(f"floats {touch * 1000:.1f} mm off the head")
+            problems.append(f"floats {touch * 1000:.1f} mm off the {carriers[0]}")
         if buried < -BURIED:
             problems.append(f"sinks {-buried * 1000:.1f} mm into the character ({culprit})")
         if rods is not None and clearance < CLEARANCE:
             problems.append(f"only {clearance * 1000:.1f} mm from an antenna")
         gaps = []
         for part, wanted in kept:
-            gap = min(anywhere.find_nearest(p)[3] for p in points([part]))
+            gap = min(anywhere.tree.find_nearest(p)[3] for p in points([part]))
             gaps.append(f"{part.name} {gap * 1000:.1f} mm")
             if gap < wanted:
                 problems.append(f"{part.name} only {gap * 1000:.1f} mm from the skin (wants {wanted * 1000:.1f})")

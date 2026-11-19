@@ -45,6 +45,7 @@ VIEWS = {
     "side": (0.0, 0.0),
     "three-quarter": (50.0, 14.0),
     "back": (215.0, 12.0),
+    "behind": (270.0, 10.0),  # straight from behind: wide back items (wings) face the camera
     "app": (55.0, 14.0),  # the apps' default camera (core/character/src/character-view.ts)
 }
 
@@ -58,6 +59,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--views", default=",".join(VIEWS))
     p.add_argument("--suffix", default="")
     p.add_argument("--accessory", action="append", default=[], help="accessory .glb to wear (repeatable)")
+    p.add_argument("--out", default=None, help="folder for the PNGs (default: <character>/previews)")
+    p.add_argument("--target", default=None, help="x,y,z the camera looks at (default: the whole character)")
+    p.add_argument("--scale", type=float, default=None, help="width of the view in metres (default 1.12)")
     return p.parse_args(argv)
 
 
@@ -212,7 +216,13 @@ def pose(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def camera(azimuth: float, elevation: float, match_art: bool) -> bpy.types.Object:
+def camera(
+    azimuth: float,
+    elevation: float,
+    match_art: bool,
+    target: Vector | None = None,
+    scale: float | None = None,
+) -> bpy.types.Object:
     cam_data = bpy.data.cameras.new("preview_cam")
     cam_data.type = "ORTHO"
     cam_data.ortho_scale = 350 / 340 if match_art else 1.12
@@ -225,7 +235,8 @@ def camera(azimuth: float, elevation: float, match_art: bool) -> bpy.types.Objec
         # Frame the art's 350 px square: origin 22 px left of centre, ground 7 px above the bottom.
         target = right * ((175 - 153) / 340) + Vector((0.0, 0.0, (343 - 175) / 340))
     else:
-        target = Vector((0.0, -0.1, 0.49))
+        target = target or Vector((0.0, -0.1, 0.49))
+        cam_data.ortho_scale = scale or cam_data.ortho_scale
     cam.location = target + to_cam * 5.0
     cam.rotation_euler = (-to_cam).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam
@@ -315,8 +326,11 @@ def reference_art() -> np.ndarray | None:
 
 def main() -> None:
     args = parse_args()
-    os.makedirs(OUT_DIR, exist_ok=True)
-    tmp = os.path.join(OUT_DIR, ".tmp")
+    out_dir = os.path.abspath(args.out) if args.out else OUT_DIR
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = os.path.join(out_dir, f".tmp{os.getpid()}")  # per process: several renders may run at once
+    target = Vector([float(c) for c in args.target.split(",")]) if args.target else None
+    framed = target is not None or args.scale is not None
     os.makedirs(tmp, exist_ok=True)
     setup_render()
     for path in args.accessory:
@@ -351,7 +365,7 @@ def main() -> None:
 
     for view in args.views.split(","):
         az, el = VIEWS[view]
-        cam = camera(az, el, match_art=view == "hero")
+        cam = camera(az, el, view == "hero" and not framed, target, args.scale)
         for obj in objs:
             set_materials(obj, color_mats[obj.name])
             obj.hide_render = False
@@ -373,11 +387,11 @@ def main() -> None:
         alpha = np.maximum(color[..., 3:4], lines)
         result = np.concatenate([rgb, alpha], -1)
         name = f"{view}{args.suffix}"
-        save_png(result, os.path.join(OUT_DIR, f"{name}.png"))
-        if view == "hero" and art is not None:
+        save_png(result, os.path.join(out_dir, f"{name}.png"))
+        if view == "hero" and art is not None and not framed:
             a, r = over_white(art), over_white(result)
             overlay = a * 0.5 + r * 0.5
-            save_png(np.concatenate([a, r, overlay], axis=1), os.path.join(OUT_DIR, f"compare{args.suffix}.png"))
+            save_png(np.concatenate([a, r, overlay], axis=1), os.path.join(out_dir, f"compare{args.suffix}.png"))
         bpy.data.objects.remove(cam)
         print(f"[preview] {name}")
     shutil.rmtree(tmp, ignore_errors=True)

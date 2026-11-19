@@ -556,6 +556,57 @@ def face_mesh(
 # --------------------------------------------------------------------------
 
 
+class Skin:
+    """A surface that can tell how far a point is from it, and on which side.
+
+    ``verts`` and ``polys`` are world-space points and index lists, as for
+    ``BVHTree.FromPolygons``; ``tree`` is that tree, for other queries.
+    """
+
+    def __init__(self, verts: list[Vector], polys: list[list[int]]) -> None:
+        self.tree = BVHTree.FromPolygons(verts, polys)
+        self._verts, self._polys = verts, polys
+
+    def gap(self, point: Vector, tie: float = 1e-5) -> tuple[float, int]:
+        """The distance from ``point`` to the surface, negative when the point is behind it
+        (inside), and the index of the nearest polygon.
+
+        Where the nearest spot is on a polygon, that polygon's normal tells the side. Where it
+        is on an edge or a corner, the polygons that meet there look different ways and any one
+        of them alone can be wrong: beyond a sharp tip (the beak's hook) an outside point is
+        behind some of them, and under a crease an inside point is in front of some. Their
+        normals, added up by the angle each polygon takes up at the spot, tell the side there.
+        Two sheets that lie on each other back to back (the closed mouth's roof and floor)
+        cancel out; they are inside the character, and so is a point nearest to them.
+        """
+        location, normal, index, dist = self.tree.find_nearest(point)
+        if location is None:
+            return math.inf, -1
+        meeting = [
+            (n, i) for spot, n, i, _d in self.tree.find_nearest_range(point, dist + tie) if (spot - location).length < 10 * tie
+        ]
+        if len(meeting) > 1:
+            total, weights = Vector(), 0.0
+            for n, i in meeting:
+                weight = self._angle_at(i, location, 10 * tie)
+                total += n * weight
+                weights += weight
+            if total.length < 0.2 * weights:
+                return -dist, index
+            normal = total
+        return (dist if (point - location).dot(normal) >= 0 else -dist), index
+
+    def _angle_at(self, index: int, location: Vector, near: float) -> float:
+        """The angle polygon ``index`` takes up at ``location``: its corner's angle there, or a
+        half turn when the spot is on one of its edges."""
+        poly = self._polys[index]
+        for k, v in enumerate(poly):
+            corner = self._verts[v]
+            if (corner - location).length < near:
+                return (self._verts[poly[k - 1]] - corner).angle(self._verts[poly[(k + 1) % len(poly)]] - corner, 0.0)
+        return math.pi
+
+
 def ellipsoid_field(b: Blob) -> Callable[[Vector], float]:
     """Negative inside the ellipsoid ``b`` (its visible radii), positive outside."""
     radii = (b.radii,) * 3 if isinstance(b.radii, (int, float)) else b.radii

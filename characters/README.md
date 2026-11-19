@@ -14,6 +14,7 @@ procedurally in Blender so it can be regenerated and tweaked from code.
 | `blender/build_headphones.py` | Builds the headphones accessory, fitted to dodi's head with ray casts. |
 | `blender/build_party_hat.py`, `build_glasses.py`, `build_scarf.py` | Build the party hat, glasses and scarf accessories, each fitted to dodi with ray casts. |
 | `blender/attach_preview.py` | Exports a character wearing accessories as one `.glb`, for review in a viewer. |
+| `blender/rewards/reward_kit.py`, `build_santa_hat.py`, `check.sh` | The scaffold for reward accessories, a worked example (a Santa hat) and one command that builds, validates, fit-tests and renders a reward. See [Reward accessories](#reward-accessories). |
 | `blender/kit.py` | Modelling helpers: metaball blobs, face patches and morphs, painted regions, rig, clips. |
 | `blender/sdf.py` | Distance fields and a surface-nets mesher, for shapes metaballs cannot make (the head and beak). |
 | `blender/face_atlas.py` | Draws the eye and mouth atlas as anti-aliased vector shapes (numpy). |
@@ -31,6 +32,7 @@ procedurally in Blender so it can be regenerated and tweaked from code.
 | `accessories/headphones/headphones.glb` | The headphones accessory (the "deaf" state). |
 | `accessories/headphones/note.png` | The note on the ear cups (also embedded in the `.glb`). |
 | `accessories/party_hat/party_hat.glb`, `accessories/glasses/glasses.glb`, `accessories/scarf/scarf.glb` | The kid-selectable accessories. |
+| `rewards/santa_hat/` | The example reward as the dodi CLI takes it: `asset.glb` and `asset.md`. `rewards/previews/` holds its render. |
 | `../clients/web/public/characters/`, `../clients/mobile/assets/characters/` | Copies the builds write for the apps to load (`dodi.glb`, `accessories/<name>.glb`); `core/character`'s tests fail when they drift. |
 
 ## In the app
@@ -232,7 +234,12 @@ of a character's sockets.
   from the character's skin; `tests/accessory_fit.py` checks it (the glasses'
   rims and bridge use it). The runtime ignores it.
 - `fitted_to` names the character it was shaped for. The stock accessories
-  are fitted to dodi's head; another character may need its own fit.
+  are fitted to dodi's head; another character may need its own fit. A
+  character's manifest may carry `base`, the character whose accessories fit
+  it (a recoloured dodi says `"base": "dodi"`); without one its own `name`
+  counts. The apps read both as one slug (`fitsCharacter` in
+  `core/character`'s validator) and show it with the asset. It is a hint, not
+  a lock: any accessory can be worn on any character.
 
 Every stock accessory is built by its own `build_<name>.py`, which imports the
 exported dodi and fits the prop to its real surface with ray casts:
@@ -246,6 +253,43 @@ exported dodi and fits the prop to its real surface with ray casts:
 
 `tests/accessory_fit.py` keeps them that way, for every clip and with the jaw
 wide open. Tricks (motion scripts played at runtime) are not checked by it.
+
+### Reward accessories
+
+A reward is an accessory a kid earns through a game's milestones. It is not
+bundled with the apps: a family uploads it with the dodi CLI, marked as a
+reward, and attaches it to a milestone of one of its games. The file itself is
+an ordinary accessory in the format above.
+
+`blender/rewards/reward_kit.py` is the scaffold for building one:
+
+- `begin` imports the stock dodi and finds the socket;
+- lofts, plates, tubes, fluff and pompoms make the parts;
+- `drop`, `seat_ring` and `rest_path` fit them to the real surface, and
+  `PosedSurface` holds dodi in every pose of every clip (and with the jaw
+  open) for parts that must clear it while it moves;
+- `finish` checks the budget and writes a folder the CLI can push:
+  `asset.glb` plus `asset.md` (kind, names, `reward: true`).
+
+`build_santa_hat.py` is the worked example. One command builds, validates,
+fit-tests and renders it:
+
+```sh
+sh characters/blender/rewards/check.sh santa_hat   # writes characters/rewards/santa_hat/ and rewards/previews/santa_hat.png
+dodi assets check characters/rewards/santa_hat
+```
+
+Two things to know when designing one:
+
+- The apps draw an outline about 1.5 cm wide round every mesh and every colour
+  patch, so details under about 3 cm turn into dark blobs. Join parts of one
+  colour into one mesh and keep markings big.
+- Each socket has its own zone (hats sit small on the front of the crown, clear
+  of the antennae), so that one item per socket can be worn together.
+
+Build scripts can live outside this repository: put `blender/rewards` on
+`sys.path`, set `REWARD_OUT` to the output folder, and run `check.sh` with
+`REWARD_SCRIPTS`, `REWARD_OUT` and `REWARD_PREVIEWS` (see its header).
 
 ### How app states map onto a character
 
