@@ -24,6 +24,8 @@ export interface DiscoverAssetCard {
   name: string;
   description: string;
   socket: string | null;
+  /** The character it is shaped for; absent on a platform from before the column. */
+  fits_character?: string | null;
   byte_size: number;
   /** A data: URL, or null (show the kind's icon). */
   preview_image: string | null;

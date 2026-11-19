@@ -96,6 +96,8 @@ describe("character asset publications", () => {
     const pending = await listPendingAssetPublications(t.serviceDb);
     expect(pending.map((p) => p.name)).toEqual(["Party hat"]);
     expect(pending[0].socket).toBe("socket_head_top");
+    // Read from the file's manifest (fitted_to), like the socket.
+    expect(pending[0].fits_character).toBe("dodi");
     expect(await listPublishedAssets(t.serviceDb, other)).toEqual([]);
     expect(await getPublishedAssetFile(t.serviceDb, status.id)).toBeNull();
   });
@@ -115,6 +117,7 @@ describe("character asset publications", () => {
       name: "Party hat",
       publisher_handle: "hatmaker",
       is_added: false,
+      fits_character: "dodi",
     });
     expect(cards[0]).not.toHaveProperty("account_id");
 

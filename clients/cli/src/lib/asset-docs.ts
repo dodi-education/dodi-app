@@ -63,6 +63,10 @@ review and its doors give nothing until it is approved again.
 - Manifest: scene extras.character is a JSON string, e.g.
   {"format":"character","version":1,"name":"fox","height":1.0,
    "clips":["idle","talk"],"sockets":["socket_head_top","socket_eyes","socket_ears","socket_neck","socket_back"]}
+- Optional "base": the character whose accessories fit this avatar. A dodi in
+  other colours or with small changes says "base":"dodi", so the apps know
+  accessories made for dodi sit right on it. Leave it out for a character
+  with its own shape: accessories made for its "name" are then its own.
 
 ## Accessory (kind: accessory)
 - At most 8k triangles, 1 MB, textures up to 512 px. A static prop: no skin,
@@ -80,6 +84,10 @@ review and its doors give nothing until it is approved again.
     socket_back      (0, 0.50, -0.14)  on the body bone
   Model the accessory around its own origin as if that origin were the socket.
   Keep it out of the face and clear of the antennae.
+- "fitted_to" names the character the accessory is shaped for. An accessory
+  made for another avatar names that avatar ("fitted_to":"fox", the avatar's
+  manifest "name"). The apps show it ("Made for fox") and never lock anything:
+  every accessory can be worn on every avatar, it may just not sit as well.
 
 ## Kid-safe
 Friendly, non-scary shapes, no weapons, no text or logos you don't own.

@@ -51,6 +51,8 @@ export interface SharedCharacterAssetRow {
   name: string;
   description: string;
   socket: string | null;
+  /** The character it is shaped for; absent on a platform from before the column. */
+  fits_character?: string | null;
   byte_size: number;
   publisher_handle: string | null;
 }
@@ -64,6 +66,7 @@ function sharedEntryOf(row: SharedCharacterAssetRow): CharacterAssetEntry {
       v: 1,
       ...(row.description ? { description: row.description } : {}),
       ...(row.socket ? { socket: row.socket } : {}),
+      ...(row.fits_character ? { fitsCharacter: row.fits_character } : {}),
     },
     byteSize: row.byte_size,
     // Published files change only through review; "" keeps one cached copy per session.
@@ -270,6 +273,7 @@ export function assetsForKid(
       meta: {
         v: 1,
         ...(entry.socket ? { socket: entry.socket } : {}),
+        ...(entry.fitsCharacter ? { fitsCharacter: entry.fitsCharacter } : {}),
         isReward: true,
         ...(entry.nameTranslations ? { nameTranslations: entry.nameTranslations } : {}),
       },
@@ -281,6 +285,19 @@ export function assetsForKid(
     });
   }
   return visible;
+}
+
+/**
+ * Which character an asset is shaped for, as a `characterAssets.*` message
+ * key and its value: an accessory was made for it, an avatar wears the
+ * accessories made for it. Null when the asset does not say (older uploads).
+ */
+export function assetFitLabel(
+  asset: Pick<CharacterAssetView, "kind" | "meta">,
+): { key: "madeFor" | "wearsAccessoriesFor"; character: string } | null {
+  const character = asset.meta.fitsCharacter;
+  if (!character) return null;
+  return { key: asset.kind === "avatar" ? "wearsAccessoriesFor" : "madeFor", character };
 }
 
 /** An asset's display name in `locale` (translated reward names), else its name. */

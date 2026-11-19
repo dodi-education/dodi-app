@@ -26,6 +26,18 @@ export interface CharacterAssetMeta {
   isReward?: boolean;
   /** Translated names by locale (e.g. { de: "Nikolausmütze" }); the name is the fallback. */
   nameTranslations?: Record<string, string>;
+  /**
+   * The character the asset is shaped for, as a slug (validateCharacterAsset's
+   * info.fitsCharacter): an accessory's `fitted_to`, an avatar's `base` or own
+   * name. An accessory fits an avatar well when both name the same character.
+   * A hint for lists and pickers, never a lock.
+   */
+  fitsCharacter?: string;
+}
+
+/** A stored `fitsCharacter` is untrusted: only a short slug counts (as @dodi/character's FIT_CHARACTER_PATTERN). */
+export function sanitizeFitsCharacter(raw: unknown): string | undefined {
+  return typeof raw === "string" && /^[a-z0-9]([a-z0-9_-]{0,38}[a-z0-9])?$/.test(raw) ? raw : undefined;
 }
 
 /** An asset's opened list fields. */
@@ -98,6 +110,8 @@ export function sanitizeCharacterAssetMeta(raw: unknown): CharacterAssetMeta {
     }
     if (Object.keys(names).length > 0) meta.nameTranslations = names;
   }
+  const fitsCharacter = sanitizeFitsCharacter(record.fitsCharacter);
+  if (fitsCharacter) meta.fitsCharacter = fitsCharacter;
   return meta;
 }
 

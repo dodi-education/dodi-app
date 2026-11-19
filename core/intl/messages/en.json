@@ -1598,6 +1598,8 @@
     "kindAvatar": "Avatar",
     "kindAccessory": "Accessory",
     "size": "{size} KB",
+    "madeFor": "Made for {character}",
+    "wearsAccessoriesFor": "Wears accessories made for {character}",
     "delete": "Delete",
     "confirmDelete": "Delete for good?",
     "deleting": "Deleting…",

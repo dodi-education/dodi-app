@@ -67,6 +67,8 @@ export interface PublishedCharacterAssetCard {
   name: string;
   description: string;
   socket: string | null;
+  /** The character it is shaped for (a slug such as "dodi"); null when unknown. */
+  fits_character: string | null;
   byte_size: number;
   preview_image: string | null;
   publisher_handle: string | null;
@@ -82,6 +84,8 @@ export interface SharedCharacterAsset {
   name: string;
   description: string;
   socket: string | null;
+  /** The character it is shaped for (a slug such as "dodi"); null when unknown. */
+  fits_character: string | null;
   byte_size: number;
   publisher_handle: string | null;
 }
@@ -183,6 +187,7 @@ export async function submitAssetPublication(
     name: input.name,
     description: input.description,
     socket: report.info.socket ?? null,
+    fits_character: report.info.fitsCharacter ?? null,
     // Normalized, so what is served is exactly what was validated.
     glb_base64: bytes.toString("base64"),
     byte_size: bytes.byteLength,
@@ -252,6 +257,8 @@ export interface PendingAssetPublication {
   name: string;
   description: string;
   socket: string | null;
+  /** The character it is shaped for (a slug such as "dodi"); null when unknown. */
+  fits_character: string | null;
   byte_size: number;
   preview_image: string | null;
   submitted_at: string;
@@ -275,6 +282,7 @@ export async function listPendingAssetPublications(
       "p.name",
       "p.description",
       "p.socket",
+      "p.fits_character",
       "p.byte_size",
       "p.preview_image",
       "p.submitted_at",
@@ -389,6 +397,7 @@ export async function listPublishedAssets(
       "p.name",
       "p.description",
       "p.socket",
+      "p.fits_character",
       "p.byte_size",
       "p.preview_image",
       "p.published_at",
@@ -479,6 +488,7 @@ export async function listSharedAssets(
       "p.name",
       "p.description",
       "p.socket",
+      "p.fits_character",
       "p.byte_size",
       "a.publication_handle as publisher_handle",
     ])

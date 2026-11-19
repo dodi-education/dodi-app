@@ -27,6 +27,12 @@ export interface CharacterAssetInfo {
   sockets: string[];
   /** The socket an accessory rides on (from its manifest). */
   socket?: string;
+  /**
+   * The character the asset is shaped for, as a slug: an accessory's
+   * `fitted_to`, an avatar's `base` (or its own `name`). An accessory fits an
+   * avatar well when both name the same character. A hint, never a lock.
+   */
+  fitsCharacter?: string;
   /** Animation names. */
   clips: string[];
   /** Material names. */
@@ -42,6 +48,24 @@ export interface CharacterAssetReport {
 
 export const REQUIRED_BONES = ["root", "body", "neck", "head"] as const;
 export const KNOWN_SOCKETS = ["socket_head_top", "socket_eyes", "socket_ears", "socket_neck", "socket_back"] as const;
+
+/** A stored `fitsCharacter` (sealed meta, API rows): a short slug. */
+export const FIT_CHARACTER_PATTERN = /^[a-z0-9]([a-z0-9_-]{0,38}[a-z0-9])?$/;
+
+/**
+ * A manifest's character name ("dodi", "Fox", "my fox") as the slug assets
+ * are matched by ("dodi", "fox", "my-fox"); undefined when there is none.
+ */
+export function fitCharacterOf(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const slug = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .slice(0, 40)
+    .replace(/^[-_]+|[-_]+$/g, "");
+  return FIT_CHARACTER_PATTERN.test(slug) ? slug : undefined;
+}
 
 /** Budgets per kind, as validate.py. */
 export const CHARACTER_ASSET_LIMITS: Record<
@@ -274,6 +298,8 @@ function checkAccessory(doc: JsonObject, bin: Uint8Array | null, manifest: JsonO
   }
   const info = baseInfo(doc, bytes);
   if (typeof socket === "string") info.socket = socket;
+  const fits = fitCharacterOf(manifest.fitted_to);
+  if (fits) info.fitsCharacter = fits;
   if (info.triangles > limits.maxTriangles) {
     errors.push(`${info.triangles} triangles exceeds the accessory budget of ${limits.maxTriangles}`);
   }
@@ -340,6 +366,9 @@ function checkAvatar(doc: JsonObject, bin: Uint8Array | null, rawManifest: unkno
     if (typeof s !== "string" || !names.has(s)) errors.push(`manifest lists socket '${show(s)}' but no node has that name`);
   }
   info.sockets = sockets;
+  // Accessories fitted to `base` fit this avatar too (a recoloured dodi); without one it has its own shape.
+  const fits = fitCharacterOf(manifest.base) ?? fitCharacterOf(manifest.name);
+  if (fits) info.fitsCharacter = fits;
 
   // Face states: the default is the base shape, every other state a morph
   // target "<part>_<state>" on the face mesh.

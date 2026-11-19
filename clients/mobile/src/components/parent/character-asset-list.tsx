@@ -1,22 +1,25 @@
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Image, View } from "react-native";
 import { useTranslations } from "use-intl";
+import { customAssetRef } from "@dodi/character/character-catalog";
 import { assetPublicationStateKey } from "@dodi/client-state/character-asset-publication";
-import type { CharacterAssetEntry } from "@dodi/client-state/character-asset-store";
+import { assetFitLabel, customSocketsOf, type CharacterAssetEntry } from "@dodi/client-state/character-asset-store";
+import { rowPicture } from "@dodi/ui-recipes";
 
 import { SectionFormError } from "@/components/parent/form-error";
 import { Row, RowMain, RowMeta, RowTitle, RowTitleText } from "@/components/parent/rows";
 import { Section } from "@/components/parent/section";
 import { Button, Icon } from "@/components/ui";
 import { useAssetPublicationStore, useCharacterAssetStore } from "@/lib/client-state";
+import { useAccessoryThumbnails } from "@/lib/use-accessory-thumbnails";
 
 import { CharacterAssetShareDialog } from "./character-asset-share-dialog";
 
 /**
  * The family's own avatars and accessories (made with the dodi CLI) and the
- * ones it added from Discover, with a delete (own) or remove (added) per row
- * (tap twice) and "Share on Discover" for own ones, showing their review
- * state. Hidden while there are none. Web: components/parent/character-asset-list.
+ * ones it added from Discover, each accessory with its picture (drawn from
+ * its own 3D file), with a delete (own) or remove (added) per row (tap twice)
+ * and "Share on Discover" for own ones, showing their review state. Hidden while there are none. Web: components/parent/character-asset-list.
  */
 export function CharacterAssetList() {
   const t = useTranslations("characterAssets");
@@ -33,6 +36,16 @@ export function CharacterAssetList() {
   useEffect(() => {
     void load().catch(() => setError(t("loadFailed")));
   }, [load, t]);
+
+  // Each accessory's picture, drawn on this device (the files are end-to-end encrypted).
+  const accessories = useMemo(() => (assets ?? []).filter((asset) => asset.kind === "accessory"), [assets]);
+  const pictures = useAccessoryThumbnails(
+    useMemo(
+      () => accessories.map((asset) => ({ ref: customAssetRef(asset.id), version: asset.updatedAt })),
+      [accessories],
+    ),
+    useMemo(() => customSocketsOf(accessories), [accessories]),
+  );
 
   // Each own asset's Discover state, once per session (cached in the store).
   useEffect(() => {
@@ -79,10 +92,21 @@ export function CharacterAssetList() {
       <Section title={t("title")} desc={t("description")}>
         {assets.map((asset) => {
           const stateKey = stateKeyOf(asset);
+          const fit = assetFitLabel(asset);
+          // Undefined while it is drawn, null when it can't be (and for avatars).
+          const picture = asset.kind === "accessory" ? pictures[customAssetRef(asset.id)] : null;
           return (
             <Row key={asset.id}>
-              <View className="size-[34px] shrink-0 items-center justify-center rounded-full bg-primary-soft">
-                <Icon name={asset.kind === "avatar" ? "personas" : "sparkles"} size={16} color="primary" />
+              <View className={rowPicture.box} importantForAccessibility="no-hide-descendants">
+                {picture ? (
+                  <Image source={{ uri: picture }} resizeMode="contain" className={rowPicture.image} />
+                ) : picture === null ? (
+                  <View className={rowPicture.icon}>
+                    <Icon name={asset.kind === "avatar" ? "personas" : "sparkles"} size={16} color="primary" />
+                  </View>
+                ) : (
+                  <View className={rowPicture.loading} />
+                )}
               </View>
               <RowMain>
                 <RowTitle>
@@ -95,6 +119,7 @@ export function CharacterAssetList() {
                       ? t("sharedBy", { handle: asset.publisherHandle })
                       : t("sharedFromDiscover")
                     : t("size", { size: Math.max(1, Math.round(asset.byteSize / 1024)) })}
+                  {fit ? ` · ${t(fit.key, { character: fit.character })}` : null}
                   {asset.meta.isReward ? ` · ${t("rewardBadge")}` : null}
                   {stateKey ? ` · ${t(stateKey)}` : null}
                 </RowMeta>

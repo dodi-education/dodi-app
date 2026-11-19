@@ -1,13 +1,15 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { customAssetRef } from "@dodi/character/character-catalog";
 import { lookWithReward, rewardNameIn, wearReward, type RewardInfo } from "@dodi/client-state/game-rewards";
 import { rewardReveal as r } from "@dodi/ui-recipes";
 
 import { KidButton } from "@/components/kid/kid-button";
 import { Icon } from "@/components/shared/icon";
+import { useAccessoryThumbnails } from "@/hooks/use-accessory-thumbnails";
 import { clientState } from "@/lib/client-state";
 import { companionFlowDeps } from "@/lib/companion-flow-deps";
 import { cn } from "@/lib/utils";
@@ -16,8 +18,8 @@ import { useKidStore } from "@/stores/kid-store";
 
 /**
  * A reached milestone gave a reward: the companion on screen tries it on (the
- * Playground's preview look) while this card names it, with "Put it on" and
- * "Later". Covers the game stage only. Mobile: components/kid-games/reward-reveal.
+ * Playground's preview look) while this card shows and names it, with "Put it
+ * on" and "Later". Covers the game stage only. Mobile: components/kid-games/reward-reveal.
  */
 export function RewardReveal({ kidId, reward, onClose }: { kidId: string; reward: RewardInfo; onClose: () => void }) {
   const t = useTranslations("games");
@@ -28,6 +30,16 @@ export function RewardReveal({ kidId, reward, onClose }: { kidId: string; reward
   const [hasFailed, setHasFailed] = useState(false);
   const wearRef = useRef<HTMLButtonElement>(null);
   const name = rewardNameIn(reward, locale);
+  // The reward's picture, drawn from its own 3D file like the Look panel's tiles.
+  const ref = customAssetRef(reward.assetId);
+  const pictures = useAccessoryThumbnails(
+    useMemo(() => [{ ref, version: reward.updatedAt }], [ref, reward.updatedAt]),
+    useMemo(
+      () => new Map(reward.socket ? [[reward.assetId, reward.socket]] : []),
+      [reward.assetId, reward.socket],
+    ),
+  );
+  const picture = pictures[ref];
 
   // Try it on while the card shows; the saved look comes back on close.
   useEffect(() => {
@@ -59,9 +71,21 @@ export function RewardReveal({ kidId, reward, onClose }: { kidId: string; reward
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <div className={cn(r.card, r.webCard)}>
-        <div className={cn(r.icon, r.webIcon)} aria-hidden>
-          <Icon name="sparkles" size={32} />
-        </div>
+        {picture === null ? (
+          <div className={cn(r.icon, r.webIcon)} aria-hidden>
+            <Icon name="sparkles" size={32} />
+          </div>
+        ) : (
+          <div className={cn(r.picture, r.webPicture)} aria-hidden>
+            {picture ? (
+              // A data URL drawn on this device: nothing for next/image to optimize.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={picture} alt="" draggable={false} className={cn(r.pictureImage, r.webPictureImage)} />
+            ) : (
+              <span className={cn(r.pictureLoading, r.webPictureLoading)} />
+            )}
+          </div>
+        )}
         <p className={r.title}>{t("rewardTitle")}</p>
         <p className={r.body}>{t("rewardBody", { name })}</p>
         {hasFailed ? (

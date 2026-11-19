@@ -17,6 +17,7 @@
 import type { Json, Kid } from "@dodi/types/database";
 import type { UnlockedAsset, UnlockedAssets } from "@dodi/types/milestones";
 
+import { sanitizeFitsCharacter } from "./character-asset-crypto";
 import { decryptCompanion, decryptEmbeddedPersona } from "./companion-crypto";
 import type { VaultSession } from "./session";
 
@@ -56,6 +57,8 @@ export function sanitizeUnlockedAssets(raw: unknown): UnlockedAssets {
       socket: typeof e.socket === "string" ? e.socket : null,
       updatedAt: typeof e.updatedAt === "string" ? e.updatedAt : e.at,
     };
+    const fitsCharacter = sanitizeFitsCharacter(e.fitsCharacter);
+    if (fitsCharacter) entry.fitsCharacter = fitsCharacter;
     if (typeof e.gameId === "string") entry.gameId = e.gameId;
     if (typeof e.nameTranslations === "object" && e.nameTranslations !== null) {
       const names: Record<string, string> = {};

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { validateCharacterAsset, type CharacterAssetKind } from "./asset-validator";
+import { fitCharacterOf, validateCharacterAsset, type CharacterAssetKind } from "./asset-validator";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 const AVATAR = "characters/dodi/dodi.glb";
@@ -125,6 +125,60 @@ describe("validateCharacterAsset on the stock files", () => {
   it("knows the triangle counts validate.py reports", () => {
     expect(validateCharacterAsset(read(ACCESSORY_FILES[0]), "accessory").info.triangles).toBe(2724);
     expect(validateCharacterAsset(read(ACCESSORY_FILES[3]), "accessory").info.triangles).toBe(6692);
+  });
+});
+
+/** The file with its manifest (scene extras, a JSON string) edited. */
+function withManifest(bytes: Uint8Array, key: "character" | "accessory", edit: (manifest: Record<string, unknown>) => void): Uint8Array {
+  return rebuild(bytes, (doc) => {
+    const extras = doc.scenes[0]?.extras as Record<string, string>;
+    const manifest = JSON.parse(extras[key] ?? "{}") as Record<string, unknown>;
+    edit(manifest);
+    extras[key] = JSON.stringify(manifest);
+  });
+}
+
+describe("the character an asset is shaped for", () => {
+  it.each(ACCESSORY_FILES)("reads %s as fitted to dodi", (file) => {
+    expect(validateCharacterAsset(read(file), "accessory").info.fitsCharacter).toBe("dodi");
+  });
+
+  it("reads the stock avatar as its own shape", () => {
+    expect(validateCharacterAsset(read(AVATAR), "avatar").info.fitsCharacter).toBe("dodi");
+  });
+
+  it("takes an avatar's base over its name", () => {
+    const fox = withManifest(read(AVATAR), "character", (m) => {
+      m.name = "Fox";
+    });
+    expect(validateCharacterAsset(fox, "avatar").info.fitsCharacter).toBe("fox");
+    const recoloured = withManifest(read(AVATAR), "character", (m) => {
+      m.name = "Pink dodi";
+      m.base = "dodi";
+    });
+    const report = validateCharacterAsset(recoloured, "avatar");
+    expect(report.errors).toEqual([]);
+    expect(report.info.fitsCharacter).toBe("dodi");
+  });
+
+  it("leaves it out when an accessory names no character, and stays valid", () => {
+    const bytes = withManifest(read(ACCESSORY_FILES[0]), "accessory", (m) => {
+      delete m.fitted_to;
+    });
+    const report = validateCharacterAsset(bytes, "accessory");
+    expect(report.isValid).toBe(true);
+    expect(report.info.fitsCharacter).toBeUndefined();
+  });
+
+  it("turns names into short slugs and drops what is not a name", () => {
+    expect(fitCharacterOf("dodi")).toBe("dodi");
+    expect(fitCharacterOf("  My Fox! ")).toBe("my-fox");
+    expect(fitCharacterOf("robo_cat-2")).toBe("robo_cat-2");
+    expect(fitCharacterOf("x".repeat(60))).toBe("x".repeat(40));
+    expect(fitCharacterOf("---")).toBeUndefined();
+    expect(fitCharacterOf("")).toBeUndefined();
+    expect(fitCharacterOf(7)).toBeUndefined();
+    expect(fitCharacterOf(undefined)).toBeUndefined();
   });
 });
 

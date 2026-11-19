@@ -61,6 +61,8 @@ export interface UnlockedAsset {
   name: string;
   nameTranslations?: Record<string, string>;
   socket: string | null;
+  /** The character the accessory is shaped for (a slug such as "dodi"), when known. A hint, never a lock. */
+  fitsCharacter?: string;
   /** The asset's `updated_at` when unlocked (cache key for its file). */
   updatedAt: string;
   /** The game that granted it. */

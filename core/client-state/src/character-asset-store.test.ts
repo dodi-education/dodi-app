@@ -4,6 +4,7 @@ import { customAssetRef } from "@dodi/character/character-catalog";
 import { bytesToBase64, encryptCharacterAssetFields } from "@dodi/vault/character-asset-crypto";
 
 import {
+  assetFitLabel,
   createCharacterAssetStore,
   customAssetIdsOf,
   customAssetNameOf,
@@ -93,6 +94,7 @@ describe("character asset store", () => {
           name: "Crown",
           description: "Shiny",
           socket: "socket_head_top",
+          fits_character: "dodi",
           byte_size: 4,
           publisher_handle: "maker",
         },
@@ -104,7 +106,14 @@ describe("character asset store", () => {
       [ROBOT, false, null],
       [SHARED, true, "maker"],
     ]);
-    expect(assets[1]?.meta).toEqual({ v: 1, description: "Shiny", socket: "socket_head_top" });
+    expect(assets[1]?.meta).toEqual({ v: 1, description: "Shiny", socket: "socket_head_top", fitsCharacter: "dodi" });
+    expect(assetFitLabel(assets[1]!)).toEqual({ key: "madeFor", character: "dodi" });
+    // The own avatar was uploaded before files said what they are shaped for.
+    expect(assetFitLabel(assets[0]!)).toBeNull();
+    expect(assetFitLabel({ kind: "avatar", meta: { v: 1, fitsCharacter: "fox" } })).toEqual({
+      key: "wearsAccessoriesFor",
+      character: "fox",
+    });
     expect(customAssetIdsOf(assets)).toEqual(new Set([ROBOT, SHARED]));
     expect(customSocketsOf(assets)).toEqual(new Map([[SHARED, "socket_head_top"]]));
     const look = { v: 1 as const, model: customAssetRef(ROBOT), colors: {}, accessories: [customAssetRef(SHARED)] };

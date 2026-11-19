@@ -678,8 +678,9 @@ features:
     notes: >-
       The host decides: the game reports milestone_reached, the host checks the
       date (server release for Discover games, then the device's local date)
-      and grants the reward into kids.unlocked_assets_enc. While the reveal
-      shows, the companion on screen tries the item on. The Studio stage, the
+      and grants the reward into kids.unlocked_assets_enc. The reveal shows
+      the reward's own picture (drawn on the device from its 3D file, like the
+      Look panel's tiles), and the companion on screen tries the item on. The Studio stage, the
       parent's Discover preview and the public game page run milestones in
       preview mode (nothing granted). The "door to open today" card on kid
       home is not built yet. Mobile shows no companion beside a running game,
@@ -720,6 +721,13 @@ features:
       No upload in the apps yet: assets come from the CLI. Custom avatars offer
       no recolorable parts. Sharing them on Discover and adding other families'
       ones is parent.discover-character-assets.
+      Each accessory row shows the accessory's picture, drawn on the device
+      from its file; avatars keep an icon (no avatar pictures yet).
+      Each row says which character the asset is shaped for ("Made for dodi";
+      an avatar: "Wears accessories made for ..."), read from the file at CLI
+      upload (sealed meta fitsCharacter; published copies:
+      published_character_assets.fits_character). A hint only: nothing is
+      locked to an avatar.
 
   - id: kid.offline
     area: kid

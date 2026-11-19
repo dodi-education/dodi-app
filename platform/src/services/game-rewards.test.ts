@@ -249,7 +249,13 @@ describe("game rewards", () => {
       expect(door1).toMatchObject({
         is_released: true,
         available_on: "2026-12-01",
-        reward: { id: ownRewardId, kind: "accessory", name: "Santa hat", name_translations: { de: "Nikolausmütze" } },
+        reward: {
+          id: ownRewardId,
+          kind: "accessory",
+          name: "Santa hat",
+          name_translations: { de: "Nikolausmütze" },
+          fits_character: "dodi",
+        },
       });
       expect(after?.find((m) => m.key === "door-24")).toMatchObject({ is_released: false, reward: null });
 

@@ -166,6 +166,7 @@ describe("kid unlocked set", () => {
         name: "Santa hat",
         nameTranslations: { de: "Nikolausmütze" },
         socket: "socket_head_top",
+        fitsCharacter: "dodi",
         updatedAt: "2026-11-20T10:00:00.000Z",
         gameId: "g1",
       },
@@ -177,6 +178,13 @@ describe("kid unlocked set", () => {
     expect(sealed).not.toContain("Santa");
     const kid = decryptKid(session, baseKid({ display_name: session.encryptField("Emma"), unlocked_assets_enc: sealed }));
     expect(kid.unlocked_assets).toEqual(set);
+  });
+
+  it("drops a fitsCharacter that is not a slug", () => {
+    const entry = { ...set.assets[id], fitsCharacter: "Not A Slug!" };
+    const sealed = session.encryptJson({ v: 1, assets: { [id]: entry } });
+    const { fitsCharacter: _dropped, ...rest } = set.assets[id];
+    expect(openUnlockedAssets(session, sealed).assets[id]).toEqual(rest);
   });
 
   it("reads NULL, foreign and junk records as empty", () => {

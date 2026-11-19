@@ -55,6 +55,19 @@ describe("character asset crypto", () => {
     expect(decryptCharacterAssetGlb(session, { glb_enc: sealed.glb_enc ?? "" })).toEqual(glb);
   });
 
+  it("keeps which character the asset is shaped for, and drops a value that is not a slug", () => {
+    const open = (meta: Record<string, unknown>) =>
+      decryptCharacterAsset(session, row({ meta_enc: session.encryptJson(meta) }))?.meta;
+    expect(open({ v: 1, socket: "socket_neck", fitsCharacter: "dodi" })).toEqual({
+      v: 1,
+      socket: "socket_neck",
+      fitsCharacter: "dodi",
+    });
+    expect(open({ v: 1, fitsCharacter: "My Fox" })).toEqual({ v: 1 });
+    expect(open({ v: 1, fitsCharacter: "x".repeat(41) })).toEqual({ v: 1 });
+    expect(open({ v: 1, fitsCharacter: 7 })).toEqual({ v: 1 });
+  });
+
   it("only seals present fields; null meta clears", () => {
     expect(encryptCharacterAssetFields(session, {})).toEqual({});
     expect(encryptCharacterAssetFields(session, { meta: null })).toEqual({ meta_enc: null });

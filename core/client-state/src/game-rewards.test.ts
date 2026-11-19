@@ -208,6 +208,15 @@ describe("game rewards: claiming", () => {
 describe("withClaim and assetsForKid", () => {
   const reward = { assetId: HAT, name: "Santa hat", socket: "socket_head_top", updatedAt: "u" };
 
+  it("keeps which character a reward is shaped for, into the kid's Look list", () => {
+    const fitted = { ...reward, assetId: DISCOVER_HAT, fitsCharacter: "dodi" };
+    const set = withClaim({ v: 1, assets: {} }, { gameId: GAME, key: "door-01", reward: fitted, at: "t" });
+    expect(set.assets[DISCOVER_HAT]).toMatchObject({ socket: "socket_head_top", fitsCharacter: "dodi" });
+    expect(assetsForKid([], set)?.[0]?.meta).toEqual({ v: 1, socket: "socket_head_top", fitsCharacter: "dodi", isReward: true });
+    const plain = withClaim({ v: 1, assets: {} }, { gameId: GAME, key: "door-01", reward, at: "t" });
+    expect(plain.assets[HAT]).not.toHaveProperty("fitsCharacter");
+  });
+
   it("is a no-op on what is already there", () => {
     const once = withClaim({ v: 1, assets: {} }, { gameId: GAME, key: "door-01", reward, at: "t" });
     expect(withClaim(once, { gameId: GAME, key: "door-01", reward, at: "t2" })).toBe(once);

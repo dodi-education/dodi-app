@@ -258,7 +258,15 @@ export const rewardReveal = {
   webBackdrop: "flex animate-in fade-in duration-200 motion-reduce:animate-none",
   card: "w-full max-w-sm items-center gap-3 rounded-3xl border border-dodi-200 bg-white p-5",
   webCard: "flex flex-col shadow-lg animate-in zoom-in-95 duration-300 motion-reduce:animate-none",
-  /** The gift icon; the companion beside the game shows the item on (try-on). */
+  /** The reward's own picture; the companion beside the game shows the item on (try-on). */
+  picture: "h-28 w-28 items-center justify-center",
+  webPicture: "flex",
+  pictureImage: "h-full w-full",
+  webPictureImage: "object-contain",
+  /** While the picture is drawn. */
+  pictureLoading: "h-12 w-12 rounded-full bg-dodi-50",
+  webPictureLoading: "animate-pulse motion-reduce:animate-none",
+  /** No picture can be drawn (no WebGL, a broken file): a gift icon instead. */
   icon: "h-16 w-16 items-center justify-center rounded-full bg-dodi-50",
   webIcon: "flex text-dodi-500",
   title: "text-center text-xl font-extrabold text-dodi-800",

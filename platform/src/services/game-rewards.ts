@@ -24,6 +24,8 @@ export interface GameRewardAsset {
   name: string;
   name_translations: Record<string, string>;
   socket: string | null;
+  /** The character the accessory is shaped for; null when unknown. */
+  fits_character: string | null;
   updated_at: string;
 }
 
@@ -82,7 +84,7 @@ export async function listGameRewards(
     rewardIds.length > 0 && game.account_id
       ? await service
           .selectFrom("published_character_assets")
-          .select(["id", "kind", "name", "name_translations", "socket", "updated_at"])
+          .select(["id", "kind", "name", "name_translations", "socket", "fits_character", "updated_at"])
           .where("id", "in", rewardIds)
           // Defence in depth: the submit check already proved both.
           .where("account_id", "=", game.account_id)
@@ -108,6 +110,7 @@ export async function listGameRewards(
               name: asset.name,
               name_translations: namesOf(asset.name_translations),
               socket: asset.socket,
+              fits_character: asset.fits_character,
               updated_at: asset.updated_at,
             }
           : null,

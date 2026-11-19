@@ -54,6 +54,8 @@ export interface RewardInfo {
   name: string;
   nameTranslations?: Record<string, string>;
   socket: string | null;
+  /** The character the accessory is shaped for, when known. */
+  fitsCharacter?: string;
   updatedAt: string;
 }
 
@@ -79,6 +81,8 @@ interface RewardsResponseMilestone {
     name: string;
     name_translations: Record<string, string>;
     socket: string | null;
+    /** Absent on a platform from before the column. */
+    fits_character?: string | null;
     updated_at: string;
   } | null;
 }
@@ -135,6 +139,7 @@ function rewardOfAsset(asset: CharacterAssetEntry): RewardInfo {
     name: asset.name,
     ...(asset.meta.nameTranslations ? { nameTranslations: asset.meta.nameTranslations } : {}),
     socket: asset.meta.socket ?? null,
+    ...(asset.meta.fitsCharacter ? { fitsCharacter: asset.meta.fitsCharacter } : {}),
     updatedAt: asset.updatedAt,
   };
 }
@@ -166,6 +171,7 @@ export function withClaim(
       name: input.reward.name,
       ...(input.reward.nameTranslations ? { nameTranslations: input.reward.nameTranslations } : {}),
       socket: input.reward.socket,
+      ...(input.reward.fitsCharacter ? { fitsCharacter: input.reward.fitsCharacter } : {}),
       updatedAt: input.reward.updatedAt,
       gameId: input.gameId,
     };
@@ -213,6 +219,7 @@ export function createGameRewards(deps: GameRewardsDeps): GameRewards {
                   ? { nameTranslations: m.reward.name_translations }
                   : {}),
                 socket: m.reward.socket,
+                ...(m.reward.fits_character ? { fitsCharacter: m.reward.fits_character } : {}),
                 updatedAt: m.reward.updated_at,
               }
             : null,

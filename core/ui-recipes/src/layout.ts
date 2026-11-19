@@ -121,6 +121,21 @@ export const row = {
   webClickable: "transition-colors hover:bg-[#FAFCFE]",
 } as const;
 
+/**
+ * A row's leading picture slot: an accessory drawn from its own 3D file, a
+ * pulsing dot while it is drawn, else the kind's icon in its circle.
+ */
+export const rowPicture = {
+  box: "h-11 w-11 shrink-0 items-center justify-center",
+  web: "flex",
+  image: "h-full w-full rounded-lg bg-white",
+  webImage: "object-contain",
+  icon: "h-[34px] w-[34px] items-center justify-center rounded-full bg-primary-soft",
+  webIcon: "flex text-primary",
+  loading: "h-7 w-7 rounded-full bg-muted",
+  webLoading: "animate-pulse motion-reduce:animate-none",
+} as const;
+
 /** Settings row: label above the control on phones (web: side by side from sm). */
 export const fieldRow = {
   box: "flex-col gap-2 px-5 py-3.5",

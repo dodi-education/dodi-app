@@ -820,6 +820,10 @@ export interface PublishedCharacterAssets {
   created_at: Generated<Timestamp>;
   description: Generated<string>;
   /**
+   * The character this asset is shaped for, as a slug: an accessory's fitted_to, an avatar's base (or own name). NULL = unknown. A hint, never a lock.
+   */
+  fits_character: string | null;
+  /**
    * Base64 of the .glb, plaintext (public once published). Re-validated server-side on submit.
    */
   glb_base64: string;

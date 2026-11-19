@@ -151,6 +151,7 @@ export async function pushAsset(conn: Connection, dirInput: string) {
     v: 1,
     ...(asset.meta.description ? { description: asset.meta.description } : {}),
     ...(report.info.socket ? { socket: report.info.socket } : {}),
+    ...(report.info.fitsCharacter ? { fitsCharacter: report.info.fitsCharacter } : {}),
     // Sealed with the asset: the server never learns that it is a reward.
     ...(asset.meta.reward ? { isReward: true } : {}),
     ...(asset.meta.names ? { nameTranslations: asset.meta.names } : {}),
@@ -301,6 +302,7 @@ function describeCheck(report: Awaited<ReturnType<typeof checkAsset>>): string {
   if (i.bones.length) lines.push(`Bones: ${i.bones.join(", ")}`);
   if (i.sockets.length) lines.push(`Sockets: ${i.sockets.join(", ")}`);
   if (i.socket) lines.push(`Rides on: ${i.socket}`);
+  if (i.fitsCharacter) lines.push(report.kind === "avatar" ? `Wears accessories made for: ${i.fitsCharacter}` : `Made for: ${i.fitsCharacter}`);
   if (i.clips.length) lines.push(`Clips: ${i.clips.join(", ")}`);
   return lines.join("\n");
 }
