@@ -519,7 +519,6 @@ export interface Games {
   id: Generated<string>;
   is_active: Generated<boolean>;
   is_system: Generated<boolean>;
-  kid_id: string | null;
   /**
    * E2EE enc:v1: under the account VMK for private games; plaintext for system games and publication copies. Server cannot decrypt.
    */

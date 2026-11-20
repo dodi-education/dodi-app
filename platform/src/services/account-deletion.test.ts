@@ -52,7 +52,6 @@ async function game(
     .insertInto("games")
     .values({
       account_id: accountId,
-      kid_id: kidId,
       title: extra.published ? `Published ${seq}` : `enc:v1:game-${seq}`,
       code_bundle: extra.published ? "<html></html>" : "enc:v1:bundle",
       created_by: "parent",

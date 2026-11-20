@@ -4,7 +4,7 @@
  * Published rows belong to their publisher's account and RLS deliberately
  * stays closed for everyone else, so every read here goes through the
  * BYPASSRLS service handle with an EXPLICIT column projection. The projection
- * IS the privacy boundary: the publisher's `account_id`, `kid_id`,
+ * IS the privacy boundary: the publisher's `account_id`,
  * `published_by_account_id` and `agent_transcript_enc` never leave this
  * module. The only author field a response may carry is the public
  * `publication_handle` byline (embedded via the authorship FK).
@@ -341,7 +341,6 @@ function toPublicGame(row: PublicGameRow): Game {
     ...row,
     milestones: publicMilestones(row.milestones),
     account_id: null,
-    kid_id: null,
     published_by_account_id: null,
     agent_transcript_enc: null,
     plan_enc: null,

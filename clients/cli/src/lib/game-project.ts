@@ -31,8 +31,6 @@ const PREVIEW_FILES = ["preview.jpg", "preview.jpeg", "preview.png", "preview.we
 export interface GameMeta {
   title: string;
   description: string;
-  /** The kid the game belongs to (its library). Default: the family's first kid. */
-  kid?: string;
   /** "family" (every kid) or a list of kid ids. Default: family. */
   audience: "family" | string[];
   /** Kids see it in their library. */
@@ -93,6 +91,7 @@ export function parseGameMeta(dir: string, raw: unknown): GameMeta {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail(dir, "front matter is missing");
   const r = raw as Record<string, unknown>;
   const known = new Set([
+    // "kid" is accepted and ignored: older folders carry it, a game has no owning kid.
     "title", "description", "kid", "audience", "is_active", "age_min", "age_max",
     "duration_minutes", "tags", "progress_kind", "capabilities", "perspective",
     "learning_goal", "success_definition", "success_criteria", "milestones", "game_id",
@@ -167,7 +166,6 @@ export function parseGameMeta(dir: string, raw: unknown): GameMeta {
   return {
     title,
     description: stringField(dir, r, "description"),
-    ...(typeof r.kid === "string" && r.kid ? { kid: r.kid } : {}),
     audience: audience as GameMeta["audience"],
     is_active: (r.is_active as boolean | undefined) ?? true,
     ...(ageMin != null ? { age_min: ageMin } : {}),
@@ -256,10 +254,9 @@ export async function writeGameMeta(dir: string, meta: GameMeta, briefing: strin
 }
 
 /** Persisted plain fields → the create body (before sealing). */
-export function toCreateBody(project: GameProject, kidId: string, kidIds: string[], sanitizedCode: string) {
+export function toCreateBody(project: GameProject, kidIds: string[], sanitizedCode: string) {
   const { meta } = project;
   return {
-    kidId,
     codeBundle: sanitizedCode,
     title: meta.title,
     description: meta.description,

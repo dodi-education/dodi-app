@@ -49,14 +49,13 @@ async function family(): Promise<{ accountId: string; kidId: string; email: stri
   return { accountId, kidId: kid.id, email };
 }
 
-async function game(accountId: string, kidId: string, published = false): Promise<string> {
+async function game(accountId: string, published = false): Promise<string> {
   seq += 1;
   const now = new Date().toISOString();
   const { id } = await t.serviceDb
     .insertInto("games")
     .values({
       account_id: accountId,
-      kid_id: kidId,
       title: published ? `Published game ${seq}` : `enc:v1:private-${seq}`,
       code_bundle: published ? "<html></html>" : "enc:v1:bundle",
       created_by: "parent",
@@ -107,7 +106,7 @@ describe("createFeedbackMessage", () => {
   it("accepts another family's live Discover game", async () => {
     const publisher = await family();
     const sender = await family();
-    const published = await game(publisher.accountId, publisher.kidId, true);
+    const published = await game(publisher.accountId, true);
 
     const feedback = await createFeedbackMessage(t.serviceDb, {
       ...BASE,
@@ -123,7 +122,7 @@ describe("createFeedbackMessage", () => {
   it("refuses another family's private game", async () => {
     const other = await family();
     const sender = await family();
-    const privateGame = await game(other.accountId, other.kidId);
+    const privateGame = await game(other.accountId);
 
     await expect(
       createFeedbackMessage(t.serviceDb, { ...BASE, accountId: sender.accountId, gameId: privateGame }),
@@ -131,8 +130,8 @@ describe("createFeedbackMessage", () => {
   });
 
   it("never hands a private game's sealed title to the operator view", async () => {
-    const { accountId, kidId } = await family();
-    const privateGame = await game(accountId, kidId);
+    const { accountId } = await family();
+    const privateGame = await game(accountId);
     const feedback = await createFeedbackMessage(t.serviceDb, { ...BASE, accountId, gameId: privateGame });
 
     expect(await publicGameTitle(t.serviceDb, privateGame)).toBeNull();
@@ -142,8 +141,8 @@ describe("createFeedbackMessage", () => {
   });
 
   it("keeps the message but clears the game when the game is deleted", async () => {
-    const { accountId, kidId } = await family();
-    const ownGame = await game(accountId, kidId);
+    const { accountId } = await family();
+    const ownGame = await game(accountId);
     const feedback = await createFeedbackMessage(t.serviceDb, { ...BASE, accountId, gameId: ownGame });
 
     await t.serviceDb.deleteFrom("games").where("id", "=", ownGame).execute();
@@ -489,7 +488,6 @@ describe("feedback_messages migration", () => {
         .insertInto("games")
         .values({
           account_id: accountId,
-          kid_id: kidId,
           title: "enc:v1:t",
           code_bundle: "enc:v1:b",
           created_by: "parent",

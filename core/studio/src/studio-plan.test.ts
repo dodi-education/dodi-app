@@ -283,7 +283,6 @@ describe("persistPlanning", () => {
     const result = await persistPlanning(ports, {
       gameId: null,
       game,
-      kidId: "kid-1",
       planning,
       transcript,
     });
@@ -295,7 +294,8 @@ describe("persistPlanning", () => {
     }
     expect(session.decryptJson(String(body.planEnc))).toEqual(planning);
     expect(JSON.stringify(body)).not.toContain("rocket");
-    expect(body).toMatchObject({ kidId: "kid-1", isActive: false });
+    expect(body).not.toHaveProperty("kidId");
+    expect(body).toMatchObject({ isActive: false });
     expect(ports.games.invalidate).toHaveBeenCalled();
   });
 
@@ -303,7 +303,6 @@ describe("persistPlanning", () => {
     const result = await persistPlanning(ports, {
       gameId: "game-1",
       game,
-      kidId: "kid-1",
       planning: { ...planning, isAccepted: true },
       transcript,
     });
@@ -319,18 +318,14 @@ describe("persistPlanning", () => {
   });
 
   it("sends only the envelope while the plan is not accepted", async () => {
-    await persistPlanning(ports, { gameId: "game-1", game, kidId: "kid-1", planning, transcript });
+    await persistPlanning(ports, { gameId: "game-1", game, planning, transcript });
     expect(Object.keys(calls[0].body).sort()).toEqual(["agent_transcript_enc", "plan_enc"]);
   });
 
-  it("stays on the device when locked or when no kid can own the row", async () => {
+  it("stays on the device when the vault is locked", async () => {
     isUnlocked = false;
-    const input = { gameId: null, game, kidId: "kid-1", planning, transcript };
+    const input = { gameId: null, game, planning, transcript };
     await expect(persistPlanning(ports, input)).resolves.toEqual({ kind: "skipped" });
-    isUnlocked = true;
-    await expect(persistPlanning(ports, { ...input, kidId: null })).resolves.toEqual({
-      kind: "skipped",
-    });
     expect(calls).toHaveLength(0);
   });
 });

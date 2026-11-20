@@ -40,7 +40,6 @@ function publishedRow(overrides: Partial<GameInsert> = {}): GameInsert {
   return {
     id: PUB_1,
     account_id: publisher,
-    kid_id: publisherKid,
     published_by_account_id: publisher,
     agent_transcript_enc: "enc:v1:k1:aaa:bbb",
     current_game_version_id: versionId,
@@ -102,7 +101,6 @@ beforeEach(async () => {
     .values({
       id: SOURCE,
       account_id: publisher,
-      kid_id: publisherKid,
       title: "enc:v1:k1:title",
       code_bundle: "enc:v1:k1:code",
       created_by: "parent",
@@ -328,7 +326,6 @@ describe("getPublishedGame(s): the playable Game shape", () => {
     expect(game).toMatchObject({
       id: PUB_1,
       account_id: null,
-      kid_id: null,
       published_by_account_id: null,
       agent_transcript_enc: null,
       current_game_version_id: null,
@@ -373,7 +370,6 @@ describe("getGameStats", () => {
       .insertInto("games")
       .values({
         account_id: publisher,
-        kid_id: publisherKid,
         source_game_id: PUB_1,
         title: "enc:v1:k1:remix",
         code_bundle: "enc:v1:k1:code",

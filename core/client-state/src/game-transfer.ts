@@ -154,17 +154,6 @@ export function parseGameImportArchive(bytes: Uint8Array): ParsedGameExport {
 }
 
 /**
- * The kid the import is created under: the first kid for "family", else the
- * first picked kid; null when there is none.
- */
-export function importPrimaryKidId(
-  selection: AudienceSelection,
-  kidIds: string[],
-): string | null {
-  return selection.isFamily ? (kidIds[0] ?? null) : (selection.audienceIds[0] ?? null);
-}
-
-/**
  * Create the imported game: seal everything here (once it is ciphertext no
  * later layer can check it; an unbuilt archive gets the sealed placeholder),
  * re-seal an included conversation when the vault is unlocked, POST inactive
@@ -173,9 +162,9 @@ export function importPrimaryKidId(
  */
 export async function importGame(
   deps: GameTransferDeps,
-  input: { parsed: ParsedGameExport; kidId: string; audience: AudienceSelection },
+  input: { parsed: ParsedGameExport; audience: AudienceSelection },
 ): Promise<string> {
-  const { parsed, kidId, audience } = input;
+  const { parsed, audience } = input;
   const { manifest } = parsed;
   const session = deps.vault.getState().session;
   const agentTranscriptEnc =
@@ -196,7 +185,6 @@ export async function importGame(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      kidId,
       ...sealed,
       tags: parsed.tags,
       progressKind: manifest.progressKind,

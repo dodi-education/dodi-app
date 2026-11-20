@@ -5,13 +5,13 @@ import { useTranslations } from "use-intl";
 import {
   type AudienceSelection,
   isAudienceKidSelected,
+  isAudiencePicked,
   selectFamilyAudience,
   toggleAudienceKid,
 } from "@dodi/client-state/game-sharing";
 import {
   importErrorKey,
   importGame,
-  importPrimaryKidId,
   parseGameImportArchive,
 } from "@dodi/client-state/game-transfer";
 import type { ParsedGameExport } from "@dodi/games/export";
@@ -47,7 +47,7 @@ export function GameImportDialog({ isOpen, onClose }: { isOpen: boolean; onClose
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const kidOptions = (kids ?? []).map((k) => ({ id: k.id, name: k.display_name }));
-  const primaryKidId = importPrimaryKidId(audience, kidOptions.map((k) => k.id));
+  const hasAudience = isAudiencePicked(audience);
 
   function close(): void {
     setParsed(null);
@@ -72,13 +72,13 @@ export function GameImportDialog({ isOpen, onClose }: { isOpen: boolean; onClose
   }
 
   async function runImport(): Promise<void> {
-    if (!parsed || !primaryKidId || isImporting) return;
+    if (!parsed || !hasAudience || isImporting) return;
     setIsImporting(true);
     setSubmitError(null);
     try {
       // The archive is hostile input, already sanitized by the parse; the
       // import seals everything (and re-seals an included conversation).
-      const createdId = await importGame(gameFlowDeps(), { parsed, kidId: primaryKidId, audience });
+      const createdId = await importGame(gameFlowDeps(), { parsed, audience });
       close();
       router.push(`/parent/game-studio/${createdId}` as Href);
     } catch (error) {
@@ -101,7 +101,7 @@ export function GameImportDialog({ isOpen, onClose }: { isOpen: boolean; onClose
           <Button
             icon="download"
             isLoading={isImporting}
-            disabled={!parsed || !primaryKidId}
+            disabled={!parsed || !hasAudience}
             onPress={() => void runImport()}
           >
             {t("importConfirm")}

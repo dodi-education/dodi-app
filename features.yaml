@@ -170,6 +170,9 @@ features:
       The app exports through the OS share sheet and imports with the document
       picker (the web downloads a file and uses a file input); row menus open as
       a bottom sheet.
+      "Who can play" (game_sharings) is a game's whole audience: a game belongs
+      to the family and has no owning kid. Copies and remixes start inactive
+      and shared with nobody.
 
   - id: parent.discover-character-assets
     area: parent

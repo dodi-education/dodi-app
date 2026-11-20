@@ -63,6 +63,11 @@ export function toggleAudienceKid(selection: AudienceSelection, kidId: string): 
   };
 }
 
+/** Whether the picker has an audience: the whole family, or at least one kid. */
+export function isAudiencePicked(selection: AudienceSelection): boolean {
+  return selection.isFamily || selection.audienceIds.length > 0;
+}
+
 /** Whether a kid's pill shows as selected. */
 export function isAudienceKidSelected(selection: AudienceSelection, kidId: string): boolean {
   return !selection.isFamily && selection.audienceIds.includes(kidId);

@@ -25,7 +25,6 @@ function baseGame(overrides: Partial<Game>): Game {
   return {
     id: "g1",
     account_id: "a1",
-    kid_id: "k1",
     source_game_id: null,
     source_game_version_id: null,
     system_key: null,
@@ -149,7 +148,6 @@ describe("game field crypto", () => {
     const system = baseGame({
       is_system: true,
       account_id: null,
-      kid_id: null,
       system_key: "drawing",
       preview_image: "/images/game-previews/drawing.svg",
     });

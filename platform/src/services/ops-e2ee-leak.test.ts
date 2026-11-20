@@ -67,7 +67,6 @@ it("never returns encrypted content from any ops read model", async () => {
     .insertInto("games")
     .values({
       account_id: paid,
-      kid_id: kids[0].id,
       title: "enc:v1:secret-title",
       description: "enc:v1:secret-description",
       code_bundle: "enc:v1:secret-bundle",
@@ -102,7 +101,6 @@ it("never returns encrypted content from any ops read model", async () => {
     .insertInto("games")
     .values({
       account_id: paid,
-      kid_id: kids[0].id,
       title: "enc:v1:secret-title-2",
       description: "enc:v1:secret-description-2",
       code_bundle: "enc:v1:secret-bundle-2",

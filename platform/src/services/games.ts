@@ -66,8 +66,6 @@ export interface ListGamesOptions {
 
 export interface CreateCustomGameInput {
   accountId: string;
-  /** Owning kid: set ONLY when a kid created the game; null otherwise. */
-  kidId?: string | null;
   sourceGameId?: string | null;
   title: string;
   description?: string;
@@ -108,10 +106,11 @@ export function getGameMetadata(game: Pick<Game, "metadata">): GameMetadata {
 export type SharingMap = Map<string, { family: boolean; kidIds: Set<string> }>;
 
 /**
- * Whether a game is visible to a given kid. Custom games must be active AND
- * either owned by the kid or shared with it (family-wide or specifically).
- * Inactive custom games are hidden from kids regardless of sharing: they live
- * only in the parent studio.
+ * Whether a game is visible to a given kid. The audience is the game's
+ * sharing rows and nothing else ("Who can play" in the settings): the whole
+ * family, or the kids picked. A game has no owning kid. Custom games must
+ * also be active: inactive ones are hidden from kids regardless of sharing,
+ * they live only in the parent studio.
  *
  * Published Discover rows, another family's plaintext catalog entries and the
  * system games dodi publishes itself, are a second case: visible iff THIS
@@ -120,16 +119,11 @@ export type SharingMap = Map<string, { family: boolean; kidIds: Set<string> }>;
  * auto-shared on creation, see {@link shareSystemGamesWithKid}.)
  */
 export function isVisibleToKid(
-  game: Pick<Game, "id" | "is_active" | "kid_id" | "published_at">,
+  game: Pick<Game, "id" | "is_active" | "published_at">,
   kidId: string,
   sharings: SharingMap,
 ): boolean {
-  if (game.published_at) {
-    const share = sharings.get(game.id);
-    return !!share && (share.family || share.kidIds.has(kidId));
-  }
-  if (!game.is_active) return false;
-  if (game.kid_id === kidId) return true;
+  if (!game.published_at && !game.is_active) return false;
   const share = sharings.get(game.id);
   return !!share && (share.family || share.kidIds.has(kidId));
 }
@@ -185,8 +179,8 @@ export async function listGames(
 
   if (kidId) {
     // RLS already limits custom rows to this account; fetch account + system
-    // games and apply audience visibility (owner / shared / family) in JS so
-    // games shared with this kid by another kid are included. System rows are
+    // games and apply audience visibility (family or shared with this kid)
+    // in JS. System rows are
     // dodi-published catalog entries and share-gate like any Discover row;
     // they merely ride along here because the SELECT policy exposes them.
     if (!includeSystem) {
@@ -263,7 +257,6 @@ export async function createCustomGame(
 ): Promise<Game> {
   const payload: GameInsert = {
     account_id: input.accountId,
-    kid_id: input.kidId ?? null,
     source_game_id: input.sourceGameId ?? null,
     is_system: false,
     is_active: input.isActive ?? false,
@@ -642,18 +635,16 @@ export async function getGameSharing(
 /**
  * Single-game visibility check (kid deep-link / play gate). `accountId` scopes
  * the sharing lookup to the kid's family, essential for published Discover
- * rows, where several families may hold sharing rows for the same game.
+ * rows, where several families may hold sharing rows for the same game. Same
+ * rule as {@link isVisibleToKid}.
  */
 export async function isGameVisibleToKid(
   db: Db,
-  game: Pick<Game, "id" | "is_active" | "kid_id" | "published_at">,
+  game: Pick<Game, "id" | "is_active" | "published_at">,
   kidId: string,
   accountId: string,
 ): Promise<boolean> {
-  if (!game.published_at) {
-    if (!game.is_active) return false;
-    if (game.kid_id === kidId) return true;
-  }
+  if (!game.published_at && !game.is_active) return false;
 
   const rows = await db
     .selectFrom("game_sharings")

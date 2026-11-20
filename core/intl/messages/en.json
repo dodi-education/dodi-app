@@ -1078,7 +1078,6 @@
     "discoverRemixTitle": "Create a copy",
     "discoverRemixDescription": "Creates your own private, editable copy of “{title}” in your studio. Your copy is encrypted like any other game and starts inactive.",
     "discoverRemixConfirm": "Create copy",
-    "discoverRemixNeedsKid": "Add a kid profile before copying games.",
     "discoverLoadMore": "Show more",
     "discoverFailedGeneric": "Something went wrong. Please try again.",
     "exportTitle": "Export game",

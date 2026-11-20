@@ -11,7 +11,6 @@ function game(overrides: Partial<VisGame> = {}): VisGame {
   return {
     id: "game-1",
     is_active: true,
-    kid_id: null,
     published_at: null,
     ...overrides,
   };
@@ -75,14 +74,20 @@ describe("isVisibleToKid", () => {
     expect(isVisibleToKid(g, OTHER_KID, sharings)).toBe(false);
   });
 
-  it("shows the owning kid their own active game without any sharing row", () => {
-    const g = game({ kid_id: KID });
-    expect(isVisibleToKid(g, KID, new Map())).toBe(true);
+  // A game has no owning kid: "Who can play" (the sharing rows) is the whole
+  // audience. Shared with one kid, no other kid sees it; shared with nobody,
+  // no kid does.
+  it("shows a game shared with one kid to that kid only", () => {
+    const g = game();
+    const sharings = sharingMap(g.id, { kidIds: [OTHER_KID] });
+    expect(isVisibleToKid(g, OTHER_KID, sharings)).toBe(true);
+    expect(isVisibleToKid(g, KID, sharings)).toBe(false);
   });
 
-  it("hides an active game with no sharing from a non-owner", () => {
+  it("hides an active game with no sharing from every kid", () => {
     const g = game();
     expect(isVisibleToKid(g, KID, new Map())).toBe(false);
+    expect(isVisibleToKid(g, KID, sharingMap(g.id, {}))).toBe(false);
   });
 
   // A PENDING publication copy is a plaintext submission to the public catalog,
@@ -90,7 +95,7 @@ describe("isVisibleToKid", () => {
   // out at the query, and is_active=false is the second line of defence: it
   // must never turn up in a kid's library, however it is shared.
   it("hides a pending publication copy from kids, even family-shared", () => {
-    const g = game({ id: "publication-1", is_active: false, kid_id: null });
+    const g = game({ id: "publication-1", is_active: false });
     expect(isVisibleToKid(g, KID, sharingMap(g.id, { family: true }))).toBe(false);
     expect(isVisibleToKid(g, KID, sharingMap(g.id, { kidIds: [KID] }))).toBe(false);
   });
@@ -103,7 +108,6 @@ describe("isVisibleToKid", () => {
       game({
         id: "published-1",
         is_active: false,
-        kid_id: null,
         published_at: "2026-07-22T12:00:00Z",
       });
 

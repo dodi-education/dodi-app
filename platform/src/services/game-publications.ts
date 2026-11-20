@@ -15,7 +15,7 @@
  *           published_at + approved_by → live
  *
  * The copy carries no version history (a publication is a snapshot, not a
- * chain), no `kid_id`, and explicitly NOT `agent_transcript_enc`: the studio
+ * chain) and explicitly NOT `agent_transcript_enc`: the studio
  * conversation is the parent's, and is not part of what they chose to publish.
  *
  * Every write here uses the BYPASSRLS service handle: RLS deliberately forbids
@@ -261,7 +261,6 @@ export async function submitPublication(
     // Which build this is, so the dialog can tell whether the parent has
     // changed the game since submitting (see the column comment).
     source_game_version_id: source.current_game_version_id,
-    kid_id: null,
     is_system: false,
     // A catalog listing is not a library entry; it is played from Discover.
     is_active: false,

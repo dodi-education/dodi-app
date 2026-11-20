@@ -30,7 +30,6 @@ import {
 import { GameExportDialog } from "@/components/parent/games/game-export-dialog";
 import { PublishDialog } from "@/components/parent/games/publish-dialog";
 import { tagStyle } from "@/components/parent/games/tag-style";
-import { useKids } from "@/hooks/use-kids";
 import { gameFlowDeps } from "@/lib/games/game-flow-deps";
 import { useTagLabel } from "@/lib/games/tag-label";
 import { cn } from "@/lib/utils";
@@ -39,7 +38,6 @@ import {
   type GameListItem,
   copyOwnedGame,
   editedAgo,
-  primaryKidIdOf,
 } from "@dodi/client-state/game-library";
 
 interface GameStudioListProps {
@@ -359,8 +357,6 @@ function StudioCopyDialog({
 }) {
   const t = useTranslations("gameStudio");
   const router = useRouter();
-  const { kids } = useKids();
-  const primaryKidId = primaryKidIdOf(kids);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -372,12 +368,12 @@ function StudioCopyDialog({
   }
 
   async function createCopy(): Promise<void> {
-    if (!game || !primaryKidId || busy) return;
+    if (!game || busy) return;
     setBusy(true);
     setError(null);
     try {
       // Re-read the decrypted row, re-seal it under this vault, create the copy.
-      const createdId = await copyOwnedGame(gameFlowDeps(), game.id, primaryKidId);
+      const createdId = await copyOwnedGame(gameFlowDeps(), game.id);
       onClose();
       router.push(`/parent/game-studio/${createdId}`);
     } catch {
@@ -402,11 +398,6 @@ function StudioCopyDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {!primaryKidId && (
-          <div className={cn(formAlert.box, formAlert.text)}>
-            {t("discoverRemixNeedsKid")}
-          </div>
-        )}
         {error && (
           <div className={cn(formAlert.box, formAlert.text)}>
             {error}
@@ -417,7 +408,7 @@ function StudioCopyDialog({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {t("importCancel")}
           </Button>
-          <Button onClick={() => void createCopy()} disabled={!primaryKidId || busy}>
+          <Button onClick={() => void createCopy()} disabled={busy}>
             <Icon name="copy" size={15} />
             {t("discoverRemixConfirm")}
           </Button>

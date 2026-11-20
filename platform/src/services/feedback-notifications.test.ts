@@ -26,7 +26,6 @@ beforeAll(async () => {
     .insertInto("games")
     .values({
       account_id: accountId,
-      kid_id: kid.id,
       title: "enc:v1:secret-title",
       code_bundle: "enc:v1:bundle",
       created_by: "parent",

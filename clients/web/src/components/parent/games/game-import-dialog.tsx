@@ -24,13 +24,13 @@ import { useVaultStore } from "@/stores/vault-store";
 import {
   type AudienceSelection,
   isAudienceKidSelected,
+  isAudiencePicked,
   selectFamilyAudience,
   toggleAudienceKid,
 } from "@dodi/client-state/game-sharing";
 import {
   importErrorKey,
   importGame,
-  importPrimaryKidId,
   parseGameImportArchive,
 } from "@dodi/client-state/game-transfer";
 import type { ParsedGameExport } from "@dodi/games/export";
@@ -61,10 +61,7 @@ export function GameImportDialog({ open, onOpenChange }: GameImportDialogProps) 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const kidOptions = (kids ?? []).map((k) => ({ id: k.id, name: k.display_name }));
-  const primaryKidId = importPrimaryKidId(
-    audience,
-    kidOptions.map((k) => k.id),
-  );
+  const hasAudience = isAudiencePicked(audience);
   const session = useVaultStore((s) => s.session);
 
   function reset(): void {
@@ -98,7 +95,7 @@ export function GameImportDialog({ open, onOpenChange }: GameImportDialogProps) 
   }
 
   async function handleImport(): Promise<void> {
-    if (!parsed || !primaryKidId || importing) return;
+    if (!parsed || !hasAudience || importing) return;
     setImporting(true);
     setSubmitError(null);
     try {
@@ -106,7 +103,6 @@ export function GameImportDialog({ open, onOpenChange }: GameImportDialogProps) 
       // import seals everything (and re-seals an included conversation).
       const createdId = await importGame(gameFlowDeps(), {
         parsed,
-        kidId: primaryKidId,
         audience,
       });
       handleOpenChange(false);
@@ -272,7 +268,7 @@ export function GameImportDialog({ open, onOpenChange }: GameImportDialogProps) 
           </Button>
           <Button
             onClick={() => void handleImport()}
-            disabled={!parsed || !primaryKidId || importing}
+            disabled={!parsed || !hasAudience || importing}
           >
             <Icon name="download" size={16} />
             {t("importConfirm")}

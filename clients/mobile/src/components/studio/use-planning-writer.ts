@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PlanningState } from "@dodi/studio/plan-state";
-import type { StudioKid } from "@dodi/studio/build-runner";
-import { resolvePrimaryKidId, type StudioGame } from "@dodi/studio/studio-game";
+import type { StudioGame } from "@dodi/studio/studio-game";
 import { createPlanningWriter, persistPlanning, type PlanningWriter } from "@dodi/studio/studio-plan";
 import type { StudioChatMessage } from "@dodi/studio/transcript";
 
@@ -15,7 +14,6 @@ interface PlanningWriterInput {
   planning: PlanningState;
   messages: StudioChatMessage[];
   game: StudioGame;
-  kids: StudioKid[];
   /** The live game id (null until the first planning write created the row). */
   gameIdRef: { current: string | null };
   /** The first write created the row: adopt its id in place. */
@@ -36,14 +34,13 @@ export function usePlanningWriter({
   planning,
   messages,
   game,
-  kids,
   gameIdRef,
   onCreated,
   onError,
 }: PlanningWriterInput): () => PlanningWriter {
-  const latest = useRef({ planning, messages, game, kids, onCreated, onError });
+  const latest = useRef({ planning, messages, game, onCreated, onError });
   useEffect(() => {
-    latest.current = { planning, messages, game, kids, onCreated, onError };
+    latest.current = { planning, messages, game, onCreated, onError };
   });
 
   const writerRef = useRef<PlanningWriter | null>(null);
@@ -55,7 +52,6 @@ export function usePlanningWriter({
         const result = await persistPlanning(editorPorts, {
           gameId: gameIdRef.current,
           game: current.game,
-          kidId: resolvePrimaryKidId(current.game, current.kids),
           planning: current.planning,
           transcript: current.messages,
         });

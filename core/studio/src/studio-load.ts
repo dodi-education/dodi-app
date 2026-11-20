@@ -22,17 +22,11 @@ export interface StudioGameSharing {
 const NO_SHARING: StudioGameSharing = { family: false, kidIds: [] };
 
 /**
- * The editor's game from a decrypted row. The audience is the family, else
- * the kids it is shared with, else the kid the row belongs to.
+ * The editor's game from a decrypted row. The audience is its sharing: the
+ * family, else the kids it is shared with (possibly nobody).
  */
 export function studioGameFromRow(game: Game, sharing: StudioGameSharing): StudioGame {
-  const audienceIds = sharing.family
-    ? []
-    : sharing.kidIds.length > 0
-      ? sharing.kidIds
-      : game.kid_id
-        ? [game.kid_id]
-        : [];
+  const audienceIds = sharing.family ? [] : sharing.kidIds;
   const metadata = (game.metadata ?? {}) as GameMetadata;
   return {
     id: game.id,

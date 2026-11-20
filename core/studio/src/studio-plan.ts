@@ -245,14 +245,12 @@ export interface PersistPlanningInput {
   /** The row, once the first planning write created it; null before. */
   gameId: string | null;
   game: StudioGame;
-  /** The kid that would own a new row; null ⇒ nothing to attach it to. */
-  kidId: string | null;
   planning: PlanningState;
   transcript: StudioChatMessage[];
 }
 
 export type PersistPlanningResult =
-  /** The vault is locked, or there is no kid to own a new row: planning stays local. */
+  /** The vault is locked: planning stays local. */
   | { kind: "skipped" }
   /** The existing row was patched; `row` is decrypted and already in the game cache. */
   | { kind: "updated"; row: Game }
@@ -268,7 +266,7 @@ export type PersistPlanningResult =
  */
 export async function persistPlanning(
   ports: Pick<StudioEditorPorts, "api" | "session" | "currentSession" | "games">,
-  { gameId, game, kidId, planning, transcript }: PersistPlanningInput,
+  { gameId, game, planning, transcript }: PersistPlanningInput,
 ): Promise<PersistPlanningResult> {
   const session = ports.currentSession();
   if (!session) return { kind: "skipped" };
@@ -300,15 +298,11 @@ export async function persistPlanning(
     return { kind: "updated", row };
   }
 
-  // Without a kid to own the row there is nothing to attach it to: planning
-  // simply stays on the device.
-  if (!kidId) return { kind: "skipped" };
   const sealed = encryptGameCreateFields(await ports.session(), {
     title: game.title.trim(),
     codeBundle: UNBUILT_GAME_PLACEHOLDER,
   });
   const res = await sendJson(ports.api, "/api/games", "POST", {
-    kidId,
     ...sealed,
     targetAgeMin: game.targetAgeMin,
     targetAgeMax: game.targetAgeMax,

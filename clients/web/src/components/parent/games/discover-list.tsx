@@ -41,9 +41,8 @@ import { tagStyle } from "@/components/parent/games/tag-style";
 import { useTagLabel } from "@/lib/games/tag-label";
 import { gameFlowDeps } from "@/lib/games/game-flow-deps";
 import { cn } from "@/lib/utils";
-import { useKids } from "@/hooks/use-kids";
 import { useGameStore } from "@/stores/game-store";
-import { primaryKidIdOf, remixDiscoverGame } from "@dodi/client-state/game-library";
+import { remixDiscoverGame } from "@dodi/client-state/game-library";
 import { isSharingAdded, unshareDiscoverGame } from "@dodi/client-state/game-sharing";
 import type { DiscoverGameSummary } from "@dodi/types/games";
 import {
@@ -343,8 +342,6 @@ function DiscoverRemixDialog({
   const t = useTranslations("gameStudio");
   const locale = useLocale();
   const router = useRouter();
-  const { kids } = useKids();
-  const primaryKidId = primaryKidIdOf(kids);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -357,12 +354,12 @@ function DiscoverRemixDialog({
   }
 
   async function remix(): Promise<void> {
-    if (!game || !primaryKidId || busy) return;
+    if (!game || busy) return;
     setBusy(true);
     setError(null);
     try {
       // Fetch the plaintext detail, re-seal it under this vault, create the copy.
-      const createdId = await remixDiscoverGame(gameFlowDeps(), game.id, primaryKidId, locale);
+      const createdId = await remixDiscoverGame(gameFlowDeps(), game.id, locale);
       onClose();
       router.push(`/parent/game-studio/${createdId}`);
     } catch {
@@ -387,11 +384,6 @@ function DiscoverRemixDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {!primaryKidId && (
-          <div className={cn(formAlert.box, formAlert.text)}>
-            {t("discoverRemixNeedsKid")}
-          </div>
-        )}
         {error && (
           <div className={cn(formAlert.box, formAlert.text)}>
             {error}
@@ -402,7 +394,7 @@ function DiscoverRemixDialog({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {t("importCancel")}
           </Button>
-          <Button onClick={() => void remix()} disabled={!primaryKidId || busy}>
+          <Button onClick={() => void remix()} disabled={busy}>
             <Icon name="copy" size={15} />
             {t("discoverRemixConfirm")}
           </Button>

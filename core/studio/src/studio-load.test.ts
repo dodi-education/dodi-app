@@ -13,7 +13,6 @@ function row(overrides: Partial<Game> = {}): Game {
   return {
     id: "game-1",
     account_id: "acct-1",
-    kid_id: "kid-9",
     title: "Stars",
     tags: ["math"],
     description: "Count stars",
@@ -56,15 +55,12 @@ describe("studioGameFromRow", () => {
     });
   });
 
-  it("takes the shared kids, else the row's own kid", () => {
+  it("takes the shared kids, and nobody when the game is shared with nobody", () => {
     expect(studioGameFromRow(row(), { family: false, kidIds: ["a", "b"] }).audienceIds).toEqual([
       "a",
       "b",
     ]);
-    expect(studioGameFromRow(row(), { family: false, kidIds: [] }).audienceIds).toEqual(["kid-9"]);
-    expect(
-      studioGameFromRow(row({ kid_id: null }), { family: false, kidIds: [] }).audienceIds,
-    ).toEqual([]);
+    expect(studioGameFromRow(row(), { family: false, kidIds: [] }).audienceIds).toEqual([]);
   });
 
   it("treats the unbuilt placeholder as not built", () => {
@@ -90,7 +86,7 @@ describe("loadStudioGame", () => {
     expect(game?.audienceIds).toEqual(["k1"]);
   });
 
-  it("falls back to the row's kid when the sharing call fails", async () => {
+  it("shows no audience when the sharing call fails", async () => {
     const game = await loadStudioGame(
       {
         api: { request: sharing({}, false) },
@@ -99,7 +95,7 @@ describe("loadStudioGame", () => {
       },
       "game-1",
     );
-    expect(game?.audienceIds).toEqual(["kid-9"]);
+    expect(game?.audienceIds).toEqual([]);
     expect(game?.isFamily).toBe(false);
   });
 

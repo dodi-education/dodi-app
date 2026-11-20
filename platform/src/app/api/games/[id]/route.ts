@@ -51,7 +51,6 @@ const UpdateGameSchema = z.object({
   agent_transcript_enc: z.string().nullable().optional(),
   // enc:v1: sealed Plan-step envelope; null ends planning (settings saved).
   plan_enc: z.string().max(4_000_000).nullable().optional(),
-  kid_id: z.string().uuid().nullable().optional(),
   is_active: z.boolean().optional(),
   audience: z
     .object({
@@ -162,7 +161,7 @@ export async function PATCH(
     }
 
     // `audience` lives in the game_sharings table; `metadata` is a column that
-    // we shallow-merge. `is_active` / `kid_id` flow through as plain columns.
+    // we shallow-merge. `is_active` flows through as a plain column.
     const {
       audience,
       metadata: rawMetadata,

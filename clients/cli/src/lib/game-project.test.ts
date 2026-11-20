@@ -53,8 +53,8 @@ body`);
   it("maps onto the create and update bodies", async () => {
     const dir = await folder(renderGameMd({ ...starterMeta("X"), audience: ["kid-2"] }, "brief"));
     const project = await readGameProject(dir);
-    const create = toCreateBody(project, "kid-1", ["kid-1", "kid-2"], "<html></html>");
-    expect(create).toMatchObject({ kidId: "kid-1", markdown: "brief", audience: { isFamily: false, audienceIds: ["kid-2"] } });
+    const create = toCreateBody(project, ["kid-1", "kid-2"], "<html></html>");
+    expect(create).toMatchObject({ markdown: "brief", audience: { isFamily: false, audienceIds: ["kid-2"] } });
     expect(create.metadata).toMatchObject({ capabilities: ["save_state"], createdWith: "dodi-cli" });
     const update = toUpdateBody(project, ["kid-1", "kid-2"], "<html></html>");
     expect(update).toMatchObject({ code_bundle: "<html></html>", create_version: true });

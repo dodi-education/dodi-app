@@ -12,17 +12,10 @@ import { createCustomGame, getGame, updateCustomGame } from "./games";
 describe("games service: plan_enc", () => {
   let t: TestDatabase;
   let accountId: string;
-  let kidId: string;
 
   beforeAll(async () => {
     t = await createTestDb();
     accountId = await t.createAccount("planner@example.com");
-    const kid = await t.serviceDb
-      .insertInto("kids")
-      .values({ account_id: accountId, display_name: "enc:kid", social_id: "sid-plan" })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    kidId = kid.id;
   }, 60_000);
 
   afterAll(async () => {
@@ -33,7 +26,6 @@ describe("games service: plan_enc", () => {
     const db = t.scopedDb(accountId);
     const created = await createCustomGame(db, {
       accountId,
-      kidId,
       title: "enc:v1:k1:title",
       codeBundle: "enc:v1:k1:placeholder",
       agentTranscriptEnc: "enc:v1:k1:transcript",
@@ -51,7 +43,6 @@ describe("games service: plan_enc", () => {
     const db = t.scopedDb(accountId);
     const created = await createCustomGame(db, {
       accountId,
-      kidId,
       title: "enc:v1:k1:title",
       codeBundle: "enc:v1:k1:placeholder",
       createdBy: "parent",

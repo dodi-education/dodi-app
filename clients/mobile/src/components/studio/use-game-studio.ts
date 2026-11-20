@@ -279,7 +279,6 @@ export function useGameStudio({ initialGame, initialView }: GameStudioInput) {
     },
     messages,
     game,
-    kids,
     gameIdRef,
     onCreated: (gameId) => {
       // Adopt the id in place: a navigation would remount the studio and take
@@ -753,7 +752,6 @@ export function useGameStudio({ initialGame, initialView }: GameStudioInput) {
         // A new game straight from settings: the Plan conversation rides along (sealed).
         saveStep = "create_game";
         const newGameId = await createGameFromSettings(editorPorts, {
-          kidId: primaryKidId,
           game,
           transcript: messages,
         });

@@ -115,8 +115,6 @@ export async function patchGameSettings(
 }
 
 export interface CreateGameFromSettingsInput {
-  /** The kid that owns the row (the primary audience kid; the screen validates it is set). */
-  kidId: string | null;
   game: StudioGame;
   /** The thread so far (the Plan conversation), sealed onto the new row. */
   transcript: StudioChatMessage[];
@@ -131,7 +129,7 @@ export interface CreateGameFromSettingsInput {
  */
 export async function createGameFromSettings(
   ports: Pick<StudioEditorPorts, "api" | "session" | "currentSession" | "games">,
-  { kidId, game, transcript }: CreateGameFromSettingsInput,
+  { game, transcript }: CreateGameFromSettingsInput,
 ): Promise<string> {
   const sealed = encryptGameCreateFields(await ports.session(), {
     title: game.title.trim(),
@@ -144,7 +142,6 @@ export async function createGameFromSettings(
   const session = ports.currentSession();
   const planTranscript = session ? sealTranscript(session, transcript) : null;
   const res = await sendJson(ports.api, "/api/games", "POST", {
-    kidId,
     ...sealed,
     tags: game.tags,
     targetAgeMin: game.targetAgeMin,

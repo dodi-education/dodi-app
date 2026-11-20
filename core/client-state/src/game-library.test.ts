@@ -14,7 +14,6 @@ import {
   copyOwnedGame,
   deleteGame,
   editedAgo,
-  primaryKidIdOf,
   remixDiscoverGame,
 } from "./game-library";
 import {
@@ -32,7 +31,6 @@ import {
   buildGameExportArchive,
   importErrorKey,
   importGame,
-  importPrimaryKidId,
   loadExportTranscript,
   parseGameImportArchive,
 } from "./game-transfer";
@@ -120,12 +118,11 @@ const GAME = {
 } as unknown as Game;
 
 describe("studio list rows", () => {
-  it("names kids from the audience plus the owning kid, and falls back to the untitled title", () => {
+  it("names the kids from the audience and falls back to the untitled title", () => {
     const games = [
       {
         ...GAME,
         title: "",
-        kid_id: "k2",
         updated_at: "2026-09-01T00:00:00Z",
         is_active: true,
         plan_enc: "enc:v1:plan",
@@ -145,7 +142,7 @@ describe("studio list rows", () => {
     expect(item).toMatchObject({
       id: "g1",
       title: "Untitled",
-      kidNames: ["Ada", "Ben"],
+      kidNames: ["Ada"],
       isFamily: false,
       isPlanning: true,
       built: true,
@@ -155,6 +152,21 @@ describe("studio list rows", () => {
     expect(buildGameListItems(null, null, "x")).toEqual([]);
     const unbuilt = [{ ...games[0], code_bundle: UNBUILT_GAME_PLACEHOLDER }] as AccountGame[];
     expect(buildGameListItems(unbuilt, [], "x")[0].built).toBe(false);
+  });
+
+  // The list must agree with the settings' "Who can play": only the picked
+  // kids are named, and a game shared with nobody names nobody.
+  it("names only the picked kids", () => {
+    const games = [
+      { ...GAME, updated_at: "2026-09-01T00:00:00Z", sharing: { family: false, kidIds: ["k2"] } },
+    ] as unknown as AccountGame[];
+    const kids = [
+      { id: "k1", display_name: "Ada" },
+      { id: "k2", display_name: "Ludwig" },
+    ];
+    expect(buildGameListItems(games, kids, "Untitled")[0].kidNames).toEqual(["Ludwig"]);
+    const unshared = [{ ...games[0], sharing: { family: false, kidIds: [] } }] as unknown as AccountGame[];
+    expect(buildGameListItems(unshared, kids, "Untitled")[0].kidNames).toEqual([]);
   });
 
   it("says how long ago a game was edited", () => {
@@ -170,11 +182,6 @@ describe("studio list rows", () => {
     });
   });
 
-  it("creates copies under the first kid", () => {
-    expect(primaryKidIdOf([{ id: "a" }, { id: "b" }])).toBe("a");
-    expect(primaryKidIdOf([])).toBeNull();
-    expect(primaryKidIdOf(null)).toBeNull();
-  });
 });
 
 describe("delete", () => {
@@ -217,12 +224,13 @@ describe("copies (re-sealed under this vault)", () => {
     const { games, loadOne, invalidate } = fakeGames({ g1: GAME });
     const { vault, session } = unlockedVault();
     const api = routedApi({ "/api/games": json({ id: "new-1" }) });
-    const id = await copyOwnedGame({ api, games, gameCrypto: createGameCrypto(vault) }, "g1", "k1");
+    const id = await copyOwnedGame({ api, games, gameCrypto: createGameCrypto(vault) }, "g1");
     expect(id).toBe("new-1");
     expect(loadOne).toHaveBeenCalledWith("g1", undefined, true);
     const body = bodyOf(api, "/api/games");
+    expect(body).not.toHaveProperty("kidId");
+    expect(body).not.toHaveProperty("audience");
     expect(body).toMatchObject({
-      kidId: "k1",
       sourceGameId: "g1",
       tags: ["math"],
       progressKind: "open",
@@ -247,7 +255,7 @@ describe("copies (re-sealed under this vault)", () => {
       "/api/games": json({ id: "new-2" }),
     });
     await expect(
-      remixDiscoverGame({ api, games, gameCrypto: createGameCrypto(vault) }, "pub-1", "k1", "de"),
+      remixDiscoverGame({ api, games, gameCrypto: createGameCrypto(vault) }, "pub-1", "de"),
     ).resolves.toBe("new-2");
     const body = bodyOf(api, "/api/games");
     expect(body.sourceGameId).toBe("pub-1");
@@ -258,8 +266,8 @@ describe("copies (re-sealed under this vault)", () => {
     const { games } = fakeGames();
     const gameCrypto = createGameCrypto(unlockedVault().vault);
     const api = routedApi({ "/api/discover/games/x?locale=en": new Response("", { status: 404 }) });
-    await expect(remixDiscoverGame({ api, games, gameCrypto }, "x", "k1", "en")).rejects.toThrow();
-    await expect(copyOwnedGame({ api, games, gameCrypto }, "missing", "k1")).rejects.toThrow();
+    await expect(remixDiscoverGame({ api, games, gameCrypto }, "x", "en")).rejects.toThrow();
+    await expect(copyOwnedGame({ api, games, gameCrypto }, "missing")).rejects.toThrow();
     expect(api.request).toHaveBeenCalledTimes(1);
   });
 });
@@ -406,25 +414,18 @@ describe("import", () => {
     expect(importErrorKey(new Error("other"))).toBe("importErrArchiveInvalid");
   });
 
-  it("picks the kid the import is created under", () => {
-    expect(importPrimaryKidId({ isFamily: true, audienceIds: [] }, ["a", "b"])).toBe("a");
-    expect(importPrimaryKidId({ isFamily: false, audienceIds: ["b"] }, ["a", "b"])).toBe("b");
-    expect(importPrimaryKidId({ isFamily: false, audienceIds: [] }, ["a"])).toBeNull();
-    expect(importPrimaryKidId({ isFamily: true, audienceIds: [] }, [])).toBeNull();
-  });
-
   it("seals the content and conversation, posts inactive with the audience", async () => {
     const { games, invalidate } = fakeGames();
     const { vault, session } = unlockedVault();
     const api = routedApi({ "/api/games": json({ id: "imp-1" }) });
     const id = await importGame(
       { api, games, gameCrypto: createGameCrypto(vault), vault },
-      { parsed: parseGameImportArchive(archive()), kidId: "k1", audience: { isFamily: false, audienceIds: ["k1"] } },
+      { parsed: parseGameImportArchive(archive()), audience: { isFamily: false, audienceIds: ["k1"] } },
     );
     expect(id).toBe("imp-1");
     const body = bodyOf(api, "/api/games");
+    expect(body).not.toHaveProperty("kidId");
     expect(body).toMatchObject({
-      kidId: "k1",
       isActive: false,
       audience: { isFamily: false, audienceIds: ["k1"] },
       targetAgeMin: 4,
@@ -446,11 +447,11 @@ describe("import", () => {
       vault,
     });
     const audience = selectFamilyAudience();
-    await expect(importGame(deps(json({ error: "limit" }, 400)), { parsed, kidId: "k1", audience })).rejects.toThrow(
+    await expect(importGame(deps(json({ error: "limit" }, 400)), { parsed, audience })).rejects.toThrow(
       "limit",
     );
     await expect(
-      importGame(deps(new Response("", { status: 502 })), { parsed, kidId: "k1", audience }),
+      importGame(deps(new Response("", { status: 502 })), { parsed, audience }),
     ).rejects.toThrow("HTTP 502");
   });
 });

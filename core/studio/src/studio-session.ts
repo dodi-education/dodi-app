@@ -216,7 +216,6 @@ export async function planTurn(
   const persisted = await persistPlanning(ports, {
     gameId,
     game,
-    kidId: primaryKidId,
     planning: nextPlanning,
     transcript,
   });

@@ -286,7 +286,6 @@ describe("settings save", () => {
   it("creates a new game with the sealed placeholder and the sealed thread", async () => {
     responses.set("/api/games", () => new Response(JSON.stringify({ id: "game-9" })));
     const id = await createGameFromSettings(ports, {
-      kidId: "kid-1",
       game: game({ id: null }),
       transcript: [{ role: "user", text: "a rocket game" }],
     });
@@ -297,7 +296,8 @@ describe("settings save", () => {
       expect(String(body[field])).toMatch(ENC);
     }
     expect(JSON.stringify(body)).not.toContain("rocket");
-    expect(body).toMatchObject({ kidId: "kid-1", progressKind: "goal", isActive: false });
+    expect(body).not.toHaveProperty("kidId");
+    expect(body).toMatchObject({ progressKind: "goal", isActive: false });
     expect(ports.games.invalidate).toHaveBeenCalled();
   });
 
@@ -305,7 +305,6 @@ describe("settings save", () => {
     responses.set("/api/games", () => new Response(JSON.stringify({ id: "game-9" })));
     isUnlocked = false;
     await createGameFromSettings(ports, {
-      kidId: "kid-1",
       game: game({ id: null }),
       transcript: [{ role: "user", text: "a rocket game" }],
     });

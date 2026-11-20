@@ -724,7 +724,6 @@ export function GameStudio({ initialGame, initialView }: GameStudioProps) {
     const result = await persistPlanning(editorPorts(), {
       gameId: gameIdRef.current,
       game: current,
-      kidId: resolvePrimaryKidId(current, kids),
       planning: planningRef.current,
       transcript: messagesRef.current,
     });
@@ -1618,7 +1617,6 @@ export function GameStudio({ initialGame, initialView }: GameStudioProps) {
         // The Plan conversation rides along (sealed) so a reload shows what was
         // discussed, not an empty thread.
         const newGameId = await createGameFromSettings(editorPorts(), {
-          kidId: primaryKidId,
           game,
           transcript: messages,
         });

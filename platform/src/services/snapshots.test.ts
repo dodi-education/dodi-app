@@ -103,7 +103,6 @@ async function game(accountId: string, kidId: string): Promise<string> {
     .insertInto("games")
     .values({
       account_id: accountId,
-      kid_id: kidId,
       title: `enc:v1:game-${seq}`,
       code_bundle: "enc:v1:bundle",
       created_by: "parent",

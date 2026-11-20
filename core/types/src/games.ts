@@ -45,7 +45,7 @@ export interface GameSharingState {
 /**
  * A published game as dodi Discover lists it. Built server-side from an
  * explicit column projection — the projection IS the privacy boundary: the
- * publisher's `account_id`/`kid_id`/`published_by_account_id` never appear;
+ * publisher's `account_id`/`published_by_account_id` never appear;
  * the only author field is the public `publication_handle` byline.
  */
 export interface DiscoverGameSummary {

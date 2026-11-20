@@ -109,7 +109,6 @@ describe("game rewards", () => {
       .insertInto("games")
       .values({
         account_id: publisher,
-        kid_id: kid.id,
         title: "enc:v1:title",
         code_bundle: "enc:v1:bundle",
         milestones: JSON.stringify("enc:v1:milestones"),

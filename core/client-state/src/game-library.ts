@@ -52,7 +52,7 @@ export interface GameListItem {
 /**
  * The studio list rows from the DECRYPTED account games and kids. A planning
  * draft has no name until its settings are saved, so it shows `untitledTitle`.
- * The owning kid (for kid-created games) always counts as audience.
+ * The kids named are the ones the game is shared with ("Who can play").
  */
 export function buildGameListItems(
   games: AccountGame[] | null,
@@ -63,9 +63,7 @@ export function buildGameListItems(
   const nameById = new Map((kids ?? []).map((k) => [k.id, k.display_name]));
   return games.map((g) => {
     const share = g.sharing ?? { family: false, kidIds: [] };
-    const audienceIds = new Set(share.kidIds);
-    if (g.kid_id) audienceIds.add(g.kid_id);
-    const kidNames = Array.from(audienceIds)
+    const kidNames = share.kidIds
       .map((id) => nameById.get(id))
       .filter((name): name is string => Boolean(name));
     return {
@@ -98,11 +96,6 @@ export function editedAgo(
   if (days <= 0) return { key: "editedToday" };
   if (days < 7) return { key: "editedDaysAgo", values: { days } };
   return { key: "editedWeeksAgo", values: { weeks: Math.floor(days / 7) } };
-}
-
-/** The kid a new copy is created under (the first kid); null without kids. */
-export function primaryKidIdOf(kids: Pick<Kid, "id">[] | null): string | null {
-  return kids?.[0]?.id ?? null;
 }
 
 /**
@@ -158,19 +151,20 @@ export function copyCreateFields(source: CopySource): GameCreateFields {
   };
 }
 
-/** Seal the copy under this vault and POST it inactive. Resolves the new id. */
+/**
+ * Seal the copy under this vault and POST it inactive, shared with nobody.
+ * Resolves the new id.
+ */
 async function createCopy(
   deps: GameLibraryDeps,
   source: CopySource,
   sourceGameId: string,
-  kidId: string,
 ): Promise<string> {
   const sealed = await deps.gameCrypto.sealGameCreateFields(copyCreateFields(source));
   const res = await deps.api.request("/api/games", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      kidId,
       sourceGameId,
       ...sealed,
       tags: source.tags,
@@ -196,11 +190,10 @@ async function createCopy(
 export async function copyOwnedGame(
   deps: GameLibraryDeps,
   gameId: string,
-  kidId: string,
 ): Promise<string> {
   const row = await deps.games.getState().loadOne(gameId, undefined, true);
   if (!row) throw new Error("Game not found");
-  return createCopy(deps, row, gameId, kidId);
+  return createCopy(deps, row, gameId);
 }
 
 /**
@@ -211,7 +204,6 @@ export async function copyOwnedGame(
 export async function remixDiscoverGame(
   deps: GameLibraryDeps,
   gameId: string,
-  kidId: string,
   locale: string,
 ): Promise<string> {
   const res = await deps.api.request(
@@ -219,5 +211,5 @@ export async function remixDiscoverGame(
   );
   if (!res.ok) throw new Error("Failed to load the game");
   const detail = (await res.json()) as DiscoverGameDetail;
-  return createCopy(deps, detail, gameId, kidId);
+  return createCopy(deps, detail, gameId);
 }

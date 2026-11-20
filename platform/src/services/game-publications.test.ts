@@ -51,18 +51,11 @@ describe("game publications", () => {
   let t: TestDatabase;
   let ACCOUNT: string;
   let OTHER_ACCOUNT: string;
-  let kidId: string;
 
   beforeAll(async () => {
     t = await createTestDb();
     ACCOUNT = await t.createAccount("publisher@example.com");
     OTHER_ACCOUNT = await t.createAccount("stranger@example.com");
-    const kid = await t.serviceDb
-      .insertInto("kids")
-      .values({ account_id: ACCOUNT, display_name: "enc:kid", social_id: "sid-pub" })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    kidId = kid.id;
   }, 60_000);
 
   afterAll(async () => {
@@ -90,7 +83,6 @@ describe("game publications", () => {
       .values({
         id: SOURCE_ID,
         account_id: ACCOUNT,
-        kid_id: kidId,
         title: "enc:v1:title",
         code_bundle: "enc:v1:bundle",
         tags: ["math"],
@@ -202,7 +194,6 @@ describe("game publications", () => {
       const row = await pub();
       expect(row?.agent_transcript_enc).toBeNull();
       // Nor anything that ties the listing to a specific child.
-      expect(published.kid_id).toBeNull();
       expect(published.is_active).toBe(false);
       expect(published.current_game_version_id).toBeNull();
     });

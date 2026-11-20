@@ -1,11 +1,10 @@
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { copyOwnedGame, primaryKidIdOf, remixDiscoverGame } from "@dodi/client-state/game-library";
+import { copyOwnedGame, remixDiscoverGame } from "@dodi/client-state/game-library";
 
 import { Button, Dialog } from "@/components/ui";
 import { gameFlowDeps } from "@/lib/game-flow-deps";
-import { useKids } from "@/lib/use-kids";
 
 import { FormAlert } from "./form-alert";
 
@@ -22,13 +21,11 @@ function CopyDialog({
   isOpen: boolean;
   title: string;
   onClose: () => void;
-  /** Creates the copy under the kid; resolves the new game's id. */
-  createCopy: (kidId: string) => Promise<string>;
+  /** Creates the copy; resolves the new game's id. */
+  createCopy: () => Promise<string>;
 }) {
   const t = useTranslations("gameStudio");
   const router = useRouter();
-  const { kids } = useKids();
-  const primaryKidId = primaryKidIdOf(kids);
 
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +37,11 @@ function CopyDialog({
   }
 
   async function confirm(): Promise<void> {
-    if (!primaryKidId || isBusy) return;
+    if (isBusy) return;
     setIsBusy(true);
     setError(null);
     try {
-      const createdId = await createCopy(primaryKidId);
+      const createdId = await createCopy();
       onClose();
       router.push(`/parent/game-studio/${createdId}` as Href);
     } catch {
@@ -64,7 +61,7 @@ function CopyDialog({
       description={t("discoverRemixDescription", { title })}
       footer={
         <>
-          <Button icon="copy" isLoading={isBusy} disabled={!primaryKidId} onPress={() => void confirm()}>
+          <Button icon="copy" isLoading={isBusy} onPress={() => void confirm()}>
             {t("discoverRemixConfirm")}
           </Button>
           <Button variant="outline" disabled={isBusy} onPress={onClose}>
@@ -73,7 +70,6 @@ function CopyDialog({
         </>
       }
     >
-      {!primaryKidId ? <FormAlert>{t("discoverRemixNeedsKid")}</FormAlert> : null}
       {error ? <FormAlert>{error}</FormAlert> : null}
     </Dialog>
   );
@@ -94,9 +90,9 @@ export function StudioCopyDialog({
       isOpen={isOpen}
       title={game?.title ?? ""}
       onClose={onClose}
-      createCopy={(kidId) => {
+      createCopy={() => {
         if (!game) return Promise.reject(new Error("No game"));
-        return copyOwnedGame(gameFlowDeps(), game.id, kidId);
+        return copyOwnedGame(gameFlowDeps(), game.id);
       }}
     />
   );
@@ -118,9 +114,9 @@ export function DiscoverRemixDialog({
       isOpen={isOpen}
       title={game?.title ?? ""}
       onClose={onClose}
-      createCopy={(kidId) => {
+      createCopy={() => {
         if (!game) return Promise.reject(new Error("No game"));
-        return remixDiscoverGame(gameFlowDeps(), game.id, kidId, locale);
+        return remixDiscoverGame(gameFlowDeps(), game.id, locale);
       }}
     />
   );

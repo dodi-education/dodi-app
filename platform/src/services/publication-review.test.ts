@@ -27,7 +27,6 @@ function publicationFixture(overrides: Record<string, unknown> = {}) {
     source_game_id: SOURCE_ID,
     is_system: false,
     is_active: false,
-    kid_id: null,
     title: "Counting Comets",
     description: "Count the comets",
     code_bundle: "<html><body>hi</body></html>",

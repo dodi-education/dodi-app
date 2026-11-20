@@ -38,7 +38,6 @@ import {
  * are DoS guards only — the server cannot see the plaintext it is bounding.
  */
 const CreateGameSchema = z.object({
-  kidId: z.string().uuid(),
   /** Remix lineage: the published Discover game this was copied from. */
   sourceGameId: z.string().uuid().optional(),
   codeBundle: z.string().min(1).max(1_000_000),
@@ -176,21 +175,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const data = parsed.data;
-  const { kidId } = data;
 
   try {
-    const kid = await getKid(db, kidId);
-    if (!kid || kid.account_id !== accountId) {
-      return NextResponse.json({ error: "Kid not found" }, { status: 404 });
-    }
-
     // Every content field below is opaque here. "Built yet?", "is this a goal
     // game?" and "should kids see it?" are all decided by the client, which is
     // the only side that can read the bundle's placeholder marker and the
     // success definition — hence the conservative defaults (inactive, open).
     const created = await createCustomGame(db, {
       accountId: accountId,
-      kidId,
       sourceGameId: data.sourceGameId,
       title: data.title,
       description: data.description,
@@ -220,11 +212,11 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
     }
 
-    log.info("game_created", { kidId, gameId: created.id });
+    log.info("game_created", { gameId: created.id });
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     const message = describeDbError(error);
-    log.error("creation_failed", { kidId, error: message });
+    log.error("creation_failed", { error: message });
     logServerError("api/games#POST", error, { accountId, httpStatus: 500 });
     return NextResponse.json({ error: message }, { status: 500 });
   }

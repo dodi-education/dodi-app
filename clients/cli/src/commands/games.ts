@@ -56,7 +56,6 @@ export async function listGames(conn: Connection) {
       return {
         id: game.id,
         title: game.title,
-        kidId: game.kid_id,
         isActive: game.is_active,
         progressKind: game.progress_kind,
         updatedAt: game.updated_at,
@@ -80,7 +79,6 @@ function metaFromGame(game: Game, sharing: { family: boolean; kidIds: string[] }
   return {
     title: game.title,
     description: game.description ?? "",
-    ...(game.kid_id ? { kid: game.kid_id } : {}),
     audience: sharing && !sharing.family ? sharing.kidIds : "family",
     is_active: game.is_active,
     ...(game.target_age_min != null ? { age_min: game.target_age_min } : {}),
