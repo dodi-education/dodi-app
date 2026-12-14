@@ -11,6 +11,7 @@ import { useReduceMotion } from "@/lib/use-reduce-motion";
 
 import { kidShadowStyle } from "./kid-shadow";
 import { KidText } from "./kid-text";
+import { ParentLinkOverlay } from "./parent-link";
 
 const STEP = 0.1;
 
@@ -120,29 +121,41 @@ export function CompanionVolumeControl() {
           className="absolute inset-0"
           onPress={() => setAnchor(null)}
         />
-        {anchor ? (
-          <View
-            accessibilityViewIsModal
-            onAccessibilityEscape={() => setAnchor(null)}
-            accessibilityLabel={t("voiceVolume")}
-            className={v.flyout}
-            style={[{ position: "absolute", left: anchor.x, top: anchor.y, width: v.flyoutWidth }, kidShadowStyle("lg")]}
-          >
-            <KidText className={v.label}>{t("voiceVolume")}</KidText>
-            <VolumeSlider value={muted ? 0 : volume} disabled={muted} label={t("voiceVolume")} onChange={setVolume} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: muted }}
-              onPress={() => setMuted(!muted, activeKidId ?? undefined)}
-              className={cn(v.mute, muted ? v.muteOn : v.muteOff)}
+        {/*
+          One modal container for the flyout and the parent link: VoiceOver skips the siblings of
+          an `accessibilityViewIsModal` view, and the link must stay reachable. Touches outside the
+          two fall through to the backdrop.
+        */}
+        <View
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => setAnchor(null)}
+          pointerEvents="box-none"
+          className="absolute inset-0"
+        >
+          {anchor ? (
+            <View
+              accessibilityLabel={t("voiceVolume")}
+              className={v.flyout}
+              style={[{ position: "absolute", left: anchor.x, top: anchor.y, width: v.flyoutWidth }, kidShadowStyle("lg")]}
             >
-              <Icon name={muted ? "volume" : "volume_off"} size={v.muteIcon} color={muted ? "danger" : "ink-2"} />
-              <KidText className={cn(v.muteText, muted ? v.muteOnText : v.muteOffText)}>
-                {muted ? t("voiceUnmuteAll") : t("voiceMuteAll")}
-              </KidText>
-            </Pressable>
-          </View>
-        ) : null}
+              <KidText className={v.label}>{t("voiceVolume")}</KidText>
+              <VolumeSlider value={muted ? 0 : volume} disabled={muted} label={t("voiceVolume")} onChange={setVolume} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: muted }}
+                onPress={() => setMuted(!muted, activeKidId ?? undefined)}
+                className={cn(v.mute, muted ? v.muteOn : v.muteOff)}
+              >
+                <Icon name={muted ? "volume" : "volume_off"} size={v.muteIcon} color={muted ? "danger" : "ink-2"} />
+                <KidText className={cn(v.muteText, muted ? v.muteOnText : v.muteOffText)}>
+                  {muted ? t("voiceUnmuteAll") : t("voiceMuteAll")}
+                </KidText>
+              </Pressable>
+            </View>
+          ) : null}
+          {/* The Modal covers the header: its parent link is drawn again, so it stays pressable. */}
+          <ParentLinkOverlay />
+        </View>
       </Modal>
     </View>
   );

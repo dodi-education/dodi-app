@@ -29,6 +29,7 @@ import { keyboardAvoidance } from "@/lib/keyboard-avoidance";
 import { registerKidNavItem, remeasureKidNavItem } from "@/lib/kid-nav-rects";
 import { emitKidTabReselect } from "@/lib/kid-tab-reselect";
 import { endVoiceSession } from "@/lib/kid-voice";
+import { registerParentLink, remeasureParentLink } from "@/lib/parent-link-rect";
 import { flushPlayOutbox } from "@/lib/play-sync";
 import { RefreshScope, useNewRefreshRegistry } from "@/lib/refresh-scope";
 import { flushPendingAutosaves, snapshotDeps } from "@/lib/snapshots";
@@ -39,6 +40,7 @@ import { PlaygroundPanelHost } from "./playground/playground-panel-host";
 import { kidShadowStyle } from "./kid-shadow";
 import { KidSwitcher } from "./kid-switcher";
 import { KidText } from "./kid-text";
+import { ParentLink } from "./parent-link";
 
 const KEEP_AWAKE_TAG = "dodi-voice";
 
@@ -167,12 +169,6 @@ export function KidChrome({ children }: { children: ReactNode }) {
     router.navigate(href as Href);
   }
 
-  function switchToParent(): void {
-    endVoiceSession();
-    // The parent layout's PIN gate asks for the parent PIN (when one is set).
-    router.replace("/parent/dashboard");
-  }
-
   // Game views (/games/[id] play, /snapshots/[id] replay) own their layout and
   // scrolling, as the web's full-mode game views do, so a drag or drawing game
   // never fights a page scroll; every other page scrolls in the chrome.
@@ -182,7 +178,8 @@ export function KidChrome({ children }: { children: ReactNode }) {
   const isCompactShown = displayMode === "compact" || (context.type === "game" && displayMode === "full");
 
   const header = (
-    <View className={kidChrome.header}>
+    // The whole header moving (rotation, insets) re-measures the parent link.
+    <View className={kidChrome.header} onLayout={remeasureParentLink}>
       <View className={kidChrome.headerLeft}>
         <View className="shrink-0">
           <KidSwitcher />
@@ -192,15 +189,8 @@ export function KidChrome({ children }: { children: ReactNode }) {
         <CompanionVolumeControl />
         {isHearingToggleShown(pathname) ? <CompanionHearingToggle /> : null}
       </View>
-      {/* Just the lock, as the web's compact layout shows it (a 44pt box). */}
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={t("switchToParentView")}
-        onPress={switchToParent}
-        className={cn(kidChrome.parentLink, "active:opacity-70")}
-      >
-        <Icon name="lock" size={kidChrome.parentIcon.size} color="faint" />
-      </Pressable>
+      {/* Where the link sits, for the header popovers: their Modal covers it, so they draw it again. */}
+      <ParentLink ref={registerParentLink} onLayout={remeasureParentLink} />
     </View>
   );
 

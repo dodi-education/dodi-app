@@ -36,6 +36,7 @@ import { AvatarPinPuzzle } from "./avatar-pin-puzzle";
 import { KidAvatar } from "./kid-avatar";
 import { kidShadowStyle } from "./kid-shadow";
 import { KidText } from "./kid-text";
+import { ParentLinkOverlay } from "./parent-link";
 
 /** Six tiles per row with gap-2 (8px), like the web's grid-cols-6. */
 const GRID_COLUMNS = 6;
@@ -46,7 +47,9 @@ const GRID_GAP = 8;
  * the active kid's pill opens a popover listing the kids (PIN-locked ones
  * solve their avatar puzzle first) and the active kid's look editor. While the
  * active profile is gated the popover is forced open and can't be dismissed.
- * On a phone the popover is a modal overlay under the pill.
+ * On a phone the popover is a modal overlay under the pill. That Modal covers
+ * the header, so the parent link is drawn again inside it (`ParentLinkOverlay`)
+ * and a parent can always leave, gated or not.
  */
 export function KidSwitcher() {
   const t = useTranslations("kidProfile");
@@ -181,121 +184,133 @@ export function KidSwitcher() {
           onPress={closePopover}
           disabled={needsPin}
         />
+        {/*
+          One modal container for the popover and the parent link: VoiceOver skips the siblings of
+          an `accessibilityViewIsModal` view, and the link must stay reachable. Touches outside the
+          two fall through to the backdrop.
+        */}
         <View
           accessibilityViewIsModal
           // No escape while a locked profile is gated (as the close button).
           onAccessibilityEscape={needsPin ? undefined : closePopover}
-          accessibilityLabel={t("whosPlaying")}
-          className={s.popover}
-          style={[
-            {
-              position: "absolute",
-              left: 16,
-              top: Math.max(anchorBottom ?? 0, insets.top),
-              width: popoverWidth,
-            },
-            kidShadowStyle("popover"),
-          ]}
+          pointerEvents="box-none"
+          className="absolute inset-0"
         >
-          <ScrollView
-            bounces={false}
-            keyboardShouldPersistTaps="handled"
-            style={{ maxHeight: screenHeight - Math.max(anchorBottom ?? 0, insets.top) - insets.bottom - 56 }}
+          <View
+            accessibilityLabel={t("whosPlaying")}
+            className={s.popover}
+            style={[
+              {
+                position: "absolute",
+                left: 16,
+                top: Math.max(anchorBottom ?? 0, insets.top),
+                width: popoverWidth,
+              },
+              kidShadowStyle("popover"),
+            ]}
           >
-          <View className={s.head}>
-            <KidText className={s.label}>{t("whosPlaying")}</KidText>
-            {/* No close affordance while a locked profile is gated. */}
-            {!needsPin ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("close")}
-                onPress={closePopover}
-                hitSlop={8}
-                className={cn(s.close, "active:bg-border")}
-              >
-                <Icon name="close" size={sizes.closeIcon} stroke={2.3} color="muted-foreground" />
-              </Pressable>
-            ) : null}
-          </View>
-
-          <View className={s.list}>
-            {kids.map((p) => {
-              const isActive = p.id === activeKidId;
-              const isPending = p.id === shownPendingId;
-              return (
+            <ScrollView
+              bounces={false}
+              keyboardShouldPersistTaps="handled"
+              style={{ maxHeight: screenHeight - Math.max(anchorBottom ?? 0, insets.top) - insets.bottom - 56 }}
+            >
+            <View className={s.head}>
+              <KidText className={s.label}>{t("whosPlaying")}</KidText>
+              {/* No close affordance while a locked profile is gated. */}
+              {!needsPin ? (
                 <Pressable
-                  key={p.id}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
-                  onPress={() => onPickKid(p)}
-                  className={cn(s.row, isActive && s.rowActive, isPending && s.rowPending, "active:bg-muted")}
+                  accessibilityLabel={t("close")}
+                  onPress={closePopover}
+                  hitSlop={8}
+                  className={cn(s.close, "active:bg-border")}
                 >
-                  <KidAvatar kid={p} size={sizes.rowAvatar} />
-                  <KidText className={s.rowName} numberOfLines={1}>
-                    {p.display_name}
-                  </KidText>
-                  {isPending ? (
-                    <Icon name="lock" size={sizes.rowLockIcon} color="faint" />
-                  ) : isActive ? (
-                    <Icon name="check" size={sizes.rowCheckIcon} stroke={2.6} color="primary" />
-                  ) : parseAvatarPin(p) ? (
-                    <View className="opacity-70">
-                      <Icon name="lock" size={sizes.rowLockedIcon} color="faint" />
-                    </View>
-                  ) : null}
+                  <Icon name="close" size={sizes.closeIcon} stroke={2.3} color="muted-foreground" />
                 </Pressable>
-              );
-            })}
-          </View>
-
-          <View className={s.divider} />
-
-          {shownPendingKid ? (
-            <View>
-              <View className={s.puzzleHead}>
-                <KidText className={s.label}>{t("secret", { name: shownPendingKid.display_name })}</KidText>
-                {canCancelPuzzle ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setPending(null)}
-                    hitSlop={10}
-                    className={cn(s.cancel, "active:bg-muted")}
-                  >
-                    <KidText className={s.cancelText}>{t("cancel")}</KidText>
-                  </Pressable>
-                ) : null}
-              </View>
-              <KidText className={s.hint}>{t("secretHint")}</KidText>
-              <AvatarPinPuzzle
-                key={shownPendingKid.id}
-                mode="solve"
-                onSolve={(seq) => {
-                  const isOk = verifyAvatarPin(shownPendingKid, seq);
-                  if (isOk) {
-                    solveTimer.current = setTimeout(() => {
-                      if (solvedPinAction(shownPendingKid.id, activeKidId) === "unlock") {
-                        // Entry unlock of the active profile: no switch.
-                        markUnlocked(shownPendingKid.id);
-                        forceClose();
-                      } else {
-                        handleSwitch(shownPendingKid);
-                      }
-                    }, PIN_SOLVED_DELAY_MS);
-                  }
-                  return isOk;
-                }}
-              />
+              ) : null}
             </View>
-          ) : activeKid ? (
-            <LookEditor
-              kid={activeKid}
-              cfg={activeCfg}
-              ringColor={ringColor}
-              onChange={updateLook}
-              width={popoverWidth - 32}
-            />
-          ) : null}
-          </ScrollView>
+
+            <View className={s.list}>
+              {kids.map((p) => {
+                const isActive = p.id === activeKidId;
+                const isPending = p.id === shownPendingId;
+                return (
+                  <Pressable
+                    key={p.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    onPress={() => onPickKid(p)}
+                    className={cn(s.row, isActive && s.rowActive, isPending && s.rowPending, "active:bg-muted")}
+                  >
+                    <KidAvatar kid={p} size={sizes.rowAvatar} />
+                    <KidText className={s.rowName} numberOfLines={1}>
+                      {p.display_name}
+                    </KidText>
+                    {isPending ? (
+                      <Icon name="lock" size={sizes.rowLockIcon} color="faint" />
+                    ) : isActive ? (
+                      <Icon name="check" size={sizes.rowCheckIcon} stroke={2.6} color="primary" />
+                    ) : parseAvatarPin(p) ? (
+                      <View className="opacity-70">
+                        <Icon name="lock" size={sizes.rowLockedIcon} color="faint" />
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View className={s.divider} />
+
+            {shownPendingKid ? (
+              <View>
+                <View className={s.puzzleHead}>
+                  <KidText className={s.label}>{t("secret", { name: shownPendingKid.display_name })}</KidText>
+                  {canCancelPuzzle ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setPending(null)}
+                      hitSlop={10}
+                      className={cn(s.cancel, "active:bg-muted")}
+                    >
+                      <KidText className={s.cancelText}>{t("cancel")}</KidText>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <KidText className={s.hint}>{t("secretHint")}</KidText>
+                <AvatarPinPuzzle
+                  key={shownPendingKid.id}
+                  mode="solve"
+                  onSolve={(seq) => {
+                    const isOk = verifyAvatarPin(shownPendingKid, seq);
+                    if (isOk) {
+                      solveTimer.current = setTimeout(() => {
+                        if (solvedPinAction(shownPendingKid.id, activeKidId) === "unlock") {
+                          // Entry unlock of the active profile: no switch.
+                          markUnlocked(shownPendingKid.id);
+                          forceClose();
+                        } else {
+                          handleSwitch(shownPendingKid);
+                        }
+                      }, PIN_SOLVED_DELAY_MS);
+                    }
+                    return isOk;
+                  }}
+                />
+              </View>
+            ) : activeKid ? (
+              <LookEditor
+                kid={activeKid}
+                cfg={activeCfg}
+                ringColor={ringColor}
+                onChange={updateLook}
+                width={popoverWidth - 32}
+              />
+            ) : null}
+            </ScrollView>
+          </View>
+          {/* Always pressable, gated or not: a parent must never have to solve a kid's puzzle. */}
+          <ParentLinkOverlay />
         </View>
       </Modal>
     </View>
