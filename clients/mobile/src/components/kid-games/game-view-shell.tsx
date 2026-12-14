@@ -5,6 +5,7 @@ import { gameViewShell } from "@dodi/ui-recipes";
 
 import { KidButton } from "@/components/kid/kid-button";
 import { KidText } from "@/components/kid/kid-text";
+import { cn } from "@/lib/cn";
 
 /**
  * The kid's full-mode game view frame (web: components/games/game-view-shell)
@@ -12,6 +13,11 @@ import { KidText } from "@/components/kid/kid-text";
  * game below. The web's desktop companion column (DodiFullGame and its
  * quick-action chips) is `lg:` only, so a phone shows none; the companion
  * is the header's compact dodi (KidChrome).
+ *
+ * App-only: the frame fills the kid chrome's full-mode page (`flex-1` down to
+ * the content), so the play view can measure the space the stage has above the
+ * footer menu. The web budgets the viewport height in CSS instead, so the
+ * shared recipes carry no `flex-1`.
  */
 export function GameViewShell({
   backHref,
@@ -32,7 +38,7 @@ export function GameViewShell({
 }) {
   const router = useRouter();
   return (
-    <View className={gameViewShell.root}>
+    <View className={cn(gameViewShell.root, "flex-1")}>
       <View className={gameViewShell.bar}>
         <View className={gameViewShell.back}>
           <KidButton
@@ -56,8 +62,8 @@ export function GameViewShell({
           {action}
         </View>
       </View>
-      <View className={gameViewShell.cols}>
-        <View className={gameViewShell.content}>{children}</View>
+      <View className={cn(gameViewShell.cols, "flex-1")}>
+        <View className={cn(gameViewShell.content, "flex-1")}>{children}</View>
       </View>
     </View>
   );

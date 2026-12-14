@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Dimensions, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Dimensions,
+  Keyboard,
+  type LayoutChangeEvent,
+  Platform,
+  ScrollView,
+  View,
+} from "react-native";
 import { useLocale, useTranslations } from "use-intl";
 import { createGameCompanion } from "@dodi/client-state/game-companion";
 import {
@@ -12,6 +20,7 @@ import {
 import type { RewardInfo } from "@dodi/client-state/game-rewards";
 import { SNAPSHOT_THUMBNAIL } from "@dodi/client-state/snapshots";
 import type { MilestoneState } from "@dodi/games/milestones";
+import { fitStage } from "@dodi/games/stage";
 import type { GameSaveState } from "@dodi/types/games";
 import { type SnapshotFlashRect, gamePlayActions as a, snapshotFlashTarget } from "@dodi/ui-recipes";
 
@@ -28,6 +37,7 @@ import { useDodiSessionStore } from "@/lib/dodi-session-store";
 import { gameGenerators } from "@/lib/game-generators";
 import { gamePlayDeps } from "@/lib/game-play-deps";
 import { measureKidNavItem } from "@/lib/kid-nav-rects";
+import { type StageArea, nextStageArea } from "@/lib/stage-area";
 import { clearSnapshotFlash, showSnapshotFlash } from "@/lib/snapshot-flash-store";
 import { useDodiContext } from "@/lib/use-dodi-context";
 
@@ -41,7 +51,15 @@ interface GamePlayViewProps extends GamePlayProps {
 /**
  * A kid playing a game or a snapshot (web: components/games/game-play-view),
  * phone layout: title bar with the photo + reset buttons, the error banner,
- * the 4:5 stage. Progress/success, play tracking, the autosave slot and
+ * the 4:5 stage.
+ *
+ * App-only: the view fills the kid chrome's full-mode page, which does not
+ * scroll, and measures the space left for the stage (above the footer menu).
+ * The stage is fitted into that box (`fitStage`, the web's height budget), so
+ * on a wide screen (a tablet, a phone in landscape) it no longer runs under
+ * the footer menu, as "the full width at 4:5" did.
+ *
+ * Progress/success, play tracking, the autosave slot and
  * snapshot capture → seal → save run in the shared play session
  * (`@dodi/client-state/game-play`); dodi's side of the play (its game
  * commands, drawings, texts, read-alouds, snapshots) in the shared game
@@ -93,6 +111,36 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
 
   const sandboxRef = useRef<GameSandboxHandle | null>(null);
   const stageRef = useRef<View | null>(null);
+  // The space the stage has (the area below the title bar and error banner),
+  // see lib/stage-area: the stage is fitted into `box`, and the open keyboard
+  // (a game's text field) shortens only what is visible, never the stage.
+  const [stageArea, setStageArea] = useState<StageArea | null>(null);
+  const isKeyboardOpenRef = useRef(false);
+  useEffect(() => {
+    // iOS lifts the page as the keyboard starts to move (the "will" events);
+    // Android has only the "did" events, and lifts on them.
+    const isIos = Platform.OS === "ios";
+    const shown = Keyboard.addListener(isIos ? "keyboardWillShow" : "keyboardDidShow", () => {
+      isKeyboardOpenRef.current = true;
+    });
+    const hidden = Keyboard.addListener(isIos ? "keyboardWillHide" : "keyboardDidHide", () => {
+      isKeyboardOpenRef.current = false;
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  const handleStageAreaLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setStageArea((current) => nextStageArea(current, { width, height }, isKeyboardOpenRef.current));
+  }, []);
+  const stageBox = stageArea?.box ?? null;
+  const stageSize = stageBox ? fitStage(stageBox) : null;
+  // The area scrolls only while the stage is taller than what is visible: the
+  // keyboard is open, or the box is below the stage's height floor (a phone in
+  // landscape). Everywhere else a drag or drawing game never fights a scroll.
+  const isStageScrollable = !!stageArea && !!stageSize && stageSize.height > stageArea.viewHeight;
   const [gameError, setGameError] = useState<string | null>(null);
   const [reward, setReward] = useState<RewardInfo | null>(null);
 
@@ -346,7 +394,7 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
   );
 
   return (
-    <View className="relative">
+    <View className="relative flex-1">
       <GameViewShell
         backHref={snapshot ? "/snapshots" : "/games"}
         backLabel={snapshot ? tSnapshots("title") : t("title")}
@@ -361,27 +409,43 @@ export function GamePlayView({ kidId, ...game }: GamePlayViewProps) {
           </View>
         ) : null}
 
-        {/* The stage mounts only after the autosave slot was checked, so the
-            sandbox init already carries the restored state. */}
-        {autosave.checked ? (
-          <View ref={stageRef} collapsable={false}>
-            <GameStage
-              key={resetNonce}
-              sandboxRef={sandboxRef}
-              gameId={gameId}
-              codeBundle={codeBundle}
-              goal={goal}
-              savedState={snapshot?.savedState ?? autosave.savedState}
-              locale={locale}
-              milestones={autosave.milestones}
-              onStateChange={handleStateChange}
-              onCommandResult={handleStateChange}
-              onProgress={playSession.handleProgress}
-              onMessage={playSession.handleMessage}
-            />
-            {reward ? <RewardReveal kidId={kidId} reward={reward} onClose={() => setReward(null)} /> : null}
-          </View>
-        ) : null}
+        {/* The stage area: what is left above the footer menu. It is measured,
+            and the stage is fitted into it and centred. */}
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="items-center"
+          onLayout={handleStageAreaLayout}
+          scrollEnabled={isStageScrollable}
+          showsVerticalScrollIndicator={isStageScrollable}
+          bounces={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* The stage mounts only after the autosave slot was checked, so the
+              sandbox init already carries the restored state, and after the
+              area was measured, so the sandbox starts at its final size. */}
+          {autosave.checked && stageBox && stageSize ? (
+            // Exactly as wide as the stage card: the snapshot flash starts
+            // from this view's rect, and the reward reveal covers it.
+            <View ref={stageRef} collapsable={false} style={{ width: stageSize.width }}>
+              <GameStage
+                key={resetNonce}
+                fit={stageBox}
+                sandboxRef={sandboxRef}
+                gameId={gameId}
+                codeBundle={codeBundle}
+                goal={goal}
+                savedState={snapshot?.savedState ?? autosave.savedState}
+                locale={locale}
+                milestones={autosave.milestones}
+                onStateChange={handleStateChange}
+                onCommandResult={handleStateChange}
+                onProgress={playSession.handleProgress}
+                onMessage={playSession.handleMessage}
+              />
+              {reward ? <RewardReveal kidId={kidId} reward={reward} onClose={() => setReward(null)} /> : null}
+            </View>
+          ) : null}
+        </ScrollView>
       </GameViewShell>
     </View>
   );

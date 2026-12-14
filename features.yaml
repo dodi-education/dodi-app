@@ -572,7 +572,9 @@ features:
     notes: >-
       The web's large-screen companion panel (DodiFullGame) has no phone
       layout; the app drives the companion from the chrome, as the web does on
-      phones.
+      phones. The app's stage fits the space above the footer menu (tablets,
+      landscape), following the web's height budget (fitStage in
+      @dodi/games/stage).
 
   - id: kid.friends
     area: kid

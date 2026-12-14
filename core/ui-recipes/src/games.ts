@@ -1,7 +1,8 @@
 /**
  * Game surfaces: the 4:5 stage card a game renders in (studio preview, parent
  * preview, kid play). Sizing differs by platform (the web budgets the viewport
- * height with CSS vars; the app fills the column width), the card does not.
+ * height with CSS vars; the app fills the column width, or in the kid's play
+ * view the measured space above the footer menu), the card does not.
  */
 
 export const gameStage = {

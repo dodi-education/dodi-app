@@ -24,6 +24,27 @@ export const STAGE = {
 /** `aspect-ratio` CSS value, e.g. "4 / 5". */
 export const STAGE_ASPECT_CSS = `${STAGE.aspectW} / ${STAGE.aspectH}`;
 
+/** A width and a height in layout units (CSS px on the web, points in the app). */
+export interface StageBox {
+  width: number;
+  height: number;
+}
+
+/**
+ * The stage's size in a measured box: the web's `--stage-h` / `--stage-w` rule
+ * (clients/web/src/lib/games/stage.ts) with `box.height` in place of
+ * `100dvh - reserved`. The height budget is the box height, capped at
+ * `maxHeightDesktop` and floored at `minHeight`; the stage is the largest 4:5
+ * card within that budget and the box width. It is never wider than the box,
+ * and taller than it only when the box is shorter than `minHeight` (the caller
+ * scrolls then).
+ */
+export function fitStage(box: StageBox): StageBox {
+  const budget = Math.max(STAGE.minHeight, Math.min(STAGE.maxHeightDesktop, box.height));
+  const height = Math.min((box.width * STAGE.aspectH) / STAGE.aspectW, budget);
+  return { width: (height * STAGE.aspectW) / STAGE.aspectH, height };
+}
+
 /** Layout contract injected into every game-generation prompt (see agent-system-prompt + game-generation). */
 export const GAME_CANVAS_TEMPLATE = `
 ## Game Canvas (REQUIRED LAYOUT CONTRACT)
