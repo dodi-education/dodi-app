@@ -1,3 +1,4 @@
+import { DodiAIOfferDialog } from "@/components/parent/dodi-ai-offer-dialog";
 import { BuildActivityHost } from "@/components/parent/games/build-activity-host";
 import { ParentAccessGuard } from "@/components/parent/parent-access-guard";
 import { ParentPinGate } from "@/components/parent/parent-pin-gate";
@@ -8,6 +9,7 @@ import { VaultGate } from "@/components/vault/vault-gate";
 // client-side, so this layout is a pure shell. ParentPinGate sits inside
 // VaultGate so the vault session is available to verify the optional parent PIN;
 // ParentAccessGuard keeps scoped family members on the pages they were granted.
+// DodiAIOfferDialog asks a family with invite credit, once, to turn dodi AI on.
 export default function ParentLayout({
   children,
 }: {
@@ -18,6 +20,7 @@ export default function ParentLayout({
       <VaultGate>
         <ParentPinGate>
           <ParentAccessGuard>{children}</ParentAccessGuard>
+          <DodiAIOfferDialog />
         </ParentPinGate>
         <BuildActivityHost />
       </VaultGate>

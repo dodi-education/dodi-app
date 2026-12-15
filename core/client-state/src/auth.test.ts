@@ -155,6 +155,27 @@ describe("registration", () => {
     expect(validateRegistration(REGISTRATION)).toBeNull();
   });
 
+  it("sends an invite link's code in open mode too (it may carry dodi AI credit)", async () => {
+    const auth = fakeAuth();
+    await startRegistration(
+      { auth, vault },
+      { ...REGISTRATION, mode: "open", inviteCode: " LINK-CODE ", captchaToken: null },
+    );
+    expect(auth.register).toHaveBeenCalledWith(
+      { email: REGISTRATION.email, password: REGISTRATION.password, inviteCode: "LINK-CODE" },
+      {},
+    );
+  });
+
+  it("sends no invite code when none is given", async () => {
+    const auth = fakeAuth();
+    await startRegistration({ auth, vault }, { ...REGISTRATION, captchaToken: null });
+    expect(auth.register).toHaveBeenCalledWith(
+      { email: REGISTRATION.email, password: REGISTRATION.password, inviteCode: undefined },
+      {},
+    );
+  });
+
   it("registers, then seals the vault locally with the imported key", async () => {
     const auth = fakeAuth();
     const result = await startRegistration(

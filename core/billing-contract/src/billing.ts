@@ -38,6 +38,8 @@ export const LedgerEntrySchema = z.object({
     "plan_grant",
     "admin_adjustment",
     "provider_usage_correction_post_month_closing",
+    /** dodi AI credit from the invite code the family signed up with. */
+    "invite_grant",
   ]),
   description: z.string().nullable(),
   createdAt: z.string(),

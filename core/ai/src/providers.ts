@@ -1,6 +1,26 @@
-import type { AIProviderId, AIProviderDefinition } from "@dodi/types/ai";
+import type {
+  AIModel,
+  AIProviderDefinition,
+  AIProviderId,
+  ModelPickerCapability,
+} from "@dodi/types/ai";
 
-export const AI_PROVIDERS: AIProviderDefinition[] = [
+/** Aspect ratios Venice's Grok Imagine models accept (from the /models constraints). */
+const VENICE_GROK_IMAGINE_ASPECT_RATIOS = ["1:1", "16:9", "9:16", "3:4", "3:2", "2:3"];
+
+/** Aspect ratios Venice's Nano Banana 3 accepts (from the /models constraints). */
+const VENICE_NANO_BANANA_3_ASPECT_RATIOS = [
+  "1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1",
+  "4:5", "3:4", "2:3", "9:16", "1:4", "1:8",
+];
+
+/**
+ * The model registry this build ships with. At runtime the server-sent
+ * catalog (`model-catalog.ts`) is merged over it, so read the live list
+ * through `getAIProviders()` / `getProviderDefinition()`, never this constant,
+ * outside the merge itself and the server (which has no catalog applied).
+ */
+export const BUILT_IN_AI_PROVIDERS: AIProviderDefinition[] = [
   {
     id: "gemini",
     name: "Google Gemini",
@@ -11,9 +31,16 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
     supportsAgentic: false,
     // Newest first per capability: the config UI seeds the first matching model.
     models: [
-      // Live API (native audio). gemini-3.1-flash-live-preview shuts down
-      // 2026-11-17; 3.8 Live replaces it (no thinking_config, async tool calls
-      // by default, which the Live client pins back to BLOCKING).
+      // Live API (native audio). 4 Live replaces both 3.8 Live models on the
+      // same BidiGenerateContent socket and setup shape. Tool calls default to
+      // NON_BLOCKING, which the Live client pins back to BLOCKING; that only
+      // works with thinkingLevel omitted (MINIMAL), so we never send one.
+      // The 3.8 models stay listed: still served, no shutdown date yet.
+      {
+        id: "gemini-4-live",
+        name: "Gemini 4 Live (Native Audio)",
+        capabilities: ["voice", "text", "live"],
+      },
       {
         id: "gemini-3.8-live",
         name: "Gemini 3.8 Live (Native Audio)",
@@ -30,6 +57,26 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
         capabilities: ["text", "thinking"],
         maxOutputTokens: 65_536,
       },
+      // Gemini 4 text models sit below 3.8 Flash, which stays the seed for a
+      // fresh pick until they are verified on our thinking tasks.
+      {
+        id: "gemini-4-neon",
+        name: "Gemini 4 Neon",
+        capabilities: ["text", "thinking"],
+        maxOutputTokens: 65_536,
+      },
+      {
+        id: "gemini-4-hydrogen",
+        name: "Gemini 4 Hydrogen",
+        capabilities: ["text", "thinking"],
+        maxOutputTokens: 65_536,
+      },
+      {
+        id: "gemini-4-carbon",
+        name: "Gemini 4 Carbon",
+        capabilities: ["text", "thinking"],
+        maxOutputTokens: 65_536,
+      },
       {
         id: "gemini-3.1-pro-preview",
         name: "Gemini 3.1 Pro (Preview)",
@@ -40,9 +87,16 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
         name: "Gemini 3.5 Flash",
         capabilities: ["text", "thinking"],
       },
+      // Nano Banana 2.1 stays the seed: Nano Banana 3 has no free tier, so a
+      // free-tier key would fail on it out of the box.
       {
         id: "gemini-nano-banana-2.1",
         name: "Nano Banana 2.1",
+        capabilities: ["image"],
+      },
+      {
+        id: "gemini-nano-banana-3",
+        name: "Nano Banana 3",
         capabilities: ["image"],
       },
       {
@@ -211,6 +265,18 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
         maxOutputTokens: 128_000,
       },
       {
+        id: "claude-fable-5-2",
+        name: "Claude Fable 5.2",
+        capabilities: ["text", "thinking", "agentic"],
+        maxOutputTokens: 128_000,
+      },
+      {
+        id: "claude-haiku-5-5",
+        name: "Claude Haiku 5.5",
+        capabilities: ["text", "thinking", "agentic"],
+        maxOutputTokens: 128_000,
+      },
+      {
         id: "grok-4-7",
         name: "Grok 4.7",
         capabilities: ["text", "thinking", "agentic"],
@@ -227,6 +293,19 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
         name: "Grok 4.3",
         capabilities: ["text", "thinking", "agentic"],
         maxOutputTokens: 32_000,
+      },
+      // Gemini 4 on Venice: thinking only until verified as a game agent.
+      {
+        id: "gemini-4-neon",
+        name: "Gemini 4 Neon",
+        capabilities: ["text", "thinking"],
+        maxOutputTokens: 65_536,
+      },
+      {
+        id: "gemini-4-hydrogen",
+        name: "Gemini 4 Hydrogen",
+        capabilities: ["text", "thinking"],
+        maxOutputTokens: 65_536,
       },
       {
         id: "kimi-k2-6",
@@ -246,20 +325,32 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
         capabilities: ["text", "thinking", "agentic"],
         maxOutputTokens: 32_768,
       },
+      // Images: the cheapest solid model stays first (the seed for a fresh
+      // pick); Nano Banana 3 costs roughly 4x Grok Imagine per 1K image.
       {
         id: "grok-imagine-image",
         name: "Grok Imagine",
         capabilities: ["image"],
+        aspectRatios: VENICE_GROK_IMAGINE_ASPECT_RATIOS,
+      },
+      {
+        id: "nano-banana-3",
+        name: "Nano Banana 3",
+        capabilities: ["image"],
+        aspectRatios: VENICE_NANO_BANANA_3_ASPECT_RATIOS,
       },
       {
         id: "grok-imagine-image-2-0",
         name: "Grok Imagine 2.0",
         capabilities: ["image"],
+        aspectRatios: VENICE_GROK_IMAGINE_ASPECT_RATIOS,
       },
       {
+        // No aspect-ratio constraint on Venice: explicit width/height.
         id: "z-image-turbo",
         name: "Z-Image Turbo",
         capabilities: ["image"],
+        imageSizing: "dimensions",
       },
     ],
     voices: [],
@@ -303,6 +394,14 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
         capabilities: ["text", "thinking", "agentic"],
         maxOutputTokens: 32_000,
       },
+      // nano-banana-3 is the image service line (dodi-com service_models);
+      // Grok Imagine stays as the cheaper explicit pick: it keeps billing at
+      // its last published price, which update-prices no longer refreshes.
+      {
+        id: "nano-banana-3",
+        name: "Nano Banana 3",
+        capabilities: ["image"],
+      },
       {
         id: "grok-imagine-image",
         name: "Grok Imagine",
@@ -319,10 +418,45 @@ export const AI_PROVIDERS: AIProviderDefinition[] = [
   },
 ];
 
+/** The live registry: the built-in one, or the server catalog merged over it. */
+let activeProviders: AIProviderDefinition[] = BUILT_IN_AI_PROVIDERS;
+
+/** The providers and their models as this client offers them right now. */
+export function getAIProviders(): AIProviderDefinition[] {
+  return activeProviders;
+}
+
+/**
+ * Swap the live registry (the catalog merge, see `applyModelCatalog`).
+ * Null restores the built-in list.
+ */
+export function setActiveAIProviders(providers: AIProviderDefinition[] | null): void {
+  activeProviders = providers ?? BUILT_IN_AI_PROVIDERS;
+}
+
 export function getProviderDefinition(
   id: AIProviderId,
 ): AIProviderDefinition | undefined {
-  return AI_PROVIDERS.find((p) => p.id === id);
+  return activeProviders.find((p) => p.id === id);
+}
+
+/** One model's definition (a saved pick may name a model no longer listed: undefined). */
+export function getModelDefinition(provider: AIProviderId, modelId: string): AIModel | undefined {
+  return getProviderDefinition(provider)?.models.find((m) => m.id === modelId);
+}
+
+/**
+ * The model a fresh pick of `provider` for `capability` seeds: the provider's
+ * `defaultModels` entry when it names a listed model with that capability,
+ * else the first such model ("" when there is none).
+ */
+export function defaultModelFor(provider: AIProviderId, capability: ModelPickerCapability): string {
+  const def = getProviderDefinition(provider);
+  if (!def) return "";
+  const matching = def.models.filter((m) => m.capabilities.includes(capability));
+  const preferred = def.defaultModels?.[capability];
+  if (preferred && matching.some((m) => m.id === preferred)) return preferred;
+  return matching[0]?.id ?? "";
 }
 
 /** Output cap applied to models without a registered `maxOutputTokens` (e.g.
@@ -340,10 +474,5 @@ export const ANTHROPIC_SIMPLE_TASK_MAX_TOKENS = 16_000;
 
 /** Hard output-token cap for a model, for clamping agent `max_tokens`. */
 export function getModelOutputCap(provider: AIProviderId, modelId: string): number {
-  const model = getProviderDefinition(provider)?.models.find((m) => m.id === modelId);
-  return model?.maxOutputTokens ?? FALLBACK_MODEL_OUTPUT_CAP;
-}
-
-export function getAvailableProviders(): AIProviderDefinition[] {
-  return AI_PROVIDERS;
+  return getModelDefinition(provider, modelId)?.maxOutputTokens ?? FALLBACK_MODEL_OUTPUT_CAP;
 }

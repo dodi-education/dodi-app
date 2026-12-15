@@ -17,7 +17,15 @@ export interface AIProviderDefinition {
   isManaged?: boolean;
   models: AIModel[];
   voices: AIVoice[];
+  /**
+   * The model a fresh pick seeds per picker capability. Unset (or naming a
+   * model not in `models`) ⇒ the first model with that capability.
+   */
+  defaultModels?: Partial<Record<ModelPickerCapability, string>>;
 }
+
+/** What a model picker filters on (Voice / Thinking / Game generation / Image). */
+export type ModelPickerCapability = "voice" | "thinking" | "agentic" | "image";
 
 /**
  * The model sentinel stored in `AccountModelConfig` when a dodi AI category
@@ -49,11 +57,52 @@ export interface AIModel {
    *  agent `max_tokens` (asking above the cap is a 400 on Anthropic). Unset ⇒
    *  callers apply a conservative fallback (see `getModelOutputCap`). */
   maxOutputTokens?: number;
+  /**
+   * Image models: how the adapter requests a size. "aspect_ratio" (the
+   * default) snaps the wanted ratio to `aspectRatios`; "dimensions" sends an
+   * explicit width/height. Read by the Venice adapter.
+   */
+  imageSizing?: "aspect_ratio" | "dimensions";
+  /** Aspect ratios an "aspect_ratio" image model accepts ("3:4", …). */
+  aspectRatios?: string[];
 }
 
 export interface AIVoice {
   id: string;
   name: string;
+}
+
+/**
+ * The server-sent model catalog (`GET /api/public/model-catalog`, from
+ * platform_config `model_catalog`): changes the model lists without an app
+ * release. It only patches providers the client already has adapters for.
+ */
+export interface ModelCatalog {
+  version: number;
+  providers: Partial<Record<AIProviderId, ModelCatalogProviderPatch>>;
+}
+
+export interface ModelCatalogProviderPatch {
+  /**
+   * Listed first, in this order. An entry whose id is built in replaces the
+   * built-in one; the remaining built-in models follow.
+   */
+  models?: ModelCatalogModel[];
+  /** Built-in model ids to drop from the pickers (a saved pick still runs). */
+  hidden?: string[];
+  /** Seed per picker capability (see `AIProviderDefinition.defaultModels`). */
+  defaultModels?: Partial<Record<ModelPickerCapability, string>>;
+  /** Replaces the provider's voice list (first = the seed). */
+  voices?: AIVoice[];
+}
+
+export interface ModelCatalogModel extends AIModel {
+  /**
+   * Client features the model needs (e.g. a new request format). A client
+   * that lacks any of them skips the entry, so older builds never offer a
+   * model they cannot call.
+   */
+  requires?: string[];
 }
 
 // Shape stored in accounts.encrypted_api_keys (JSONB)

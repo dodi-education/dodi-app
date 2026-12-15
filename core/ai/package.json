@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./providers": "./src/providers.ts",
+    "./model-catalog": "./src/model-catalog.ts",
     "./thinking-config": "./src/thinking-config.ts",
     "./client-thinking": "./src/client-thinking.ts",
     "./openai-compatible": "./src/openai-compatible.ts",

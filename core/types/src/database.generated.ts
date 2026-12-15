@@ -660,6 +660,7 @@ export interface GameVersions {
 
 export interface InviteCodeRedemptions {
   account_id: string;
+  dodi_ai_credit_cents: number | null;
   id: Generated<string>;
   invite_code_id: string;
   redeemed_at: Generated<Timestamp>;
@@ -668,6 +669,7 @@ export interface InviteCodeRedemptions {
 export interface InviteCodes {
   code: string;
   created_at: Generated<Timestamp>;
+  dodi_ai_credit_cents: number | null;
   id: Generated<string>;
   is_active: Generated<boolean>;
   max_uses: number | null;

@@ -33,6 +33,8 @@ export const useGameStore = bindStore(clientState.games);
 export const useProvidersStore = bindStore(clientState.providers);
 export const useDodiAIKeyStore = bindStore(clientState.dodiAIKeys);
 export const useDodiAIDefaultsStore = bindStore(clientState.dodiAIDefaults);
+/** The server-sent model catalog; `revision` bumps when the model lists change. */
+export const useModelCatalogStore = bindStore(clientState.modelCatalog);
 export const useDodiAIBillingStore = bindStore(clientState.dodiAIBilling);
 export const useConnectivityStore = bindStore(clientState.connectivity);
 export const useActiveKidStore = bindStore(clientState.activeKid);

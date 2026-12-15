@@ -9,7 +9,7 @@
  * overrides a choice and a voiceless provider (e.g. Venice) still gets
  * defaults for everything else.
  */
-import { AI_PROVIDERS } from "@dodi/ai/providers";
+import { getAIProviders, getProviderDefinition } from "@dodi/ai/providers";
 import type { AIProviderDefinition, AIProviderId } from "@dodi/types/ai";
 import type { VaultProviders } from "@dodi/vault";
 
@@ -34,7 +34,7 @@ export interface ByokKeyRow {
 export function byokKeyRows(providers: VaultProviders | null): ByokKeyRow[] {
   return Object.entries(providers ?? {}).map(([id, entry]) => ({
     id: id as AIProviderId,
-    name: AI_PROVIDERS.find((p) => p.id === id)?.name ?? id,
+    name: getProviderDefinition(id as AIProviderId)?.name ?? id,
     keyPreview: entry?.keyPreview ?? "",
     addedAt: entry?.addedAt ?? "",
   }));
@@ -43,7 +43,7 @@ export function byokKeyRows(providers: VaultProviders | null): ByokKeyRow[] {
 /** Providers a key can still be added for (managed ones have no key to paste). */
 export function addableProviders(providers: VaultProviders | null): AIProviderDefinition[] {
   const present = new Set(Object.keys(providers ?? {}));
-  return AI_PROVIDERS.filter((p) => !p.isManaged && !present.has(p.id));
+  return getAIProviders().filter((p) => !p.isManaged && !present.has(p.id));
 }
 
 /**
@@ -72,11 +72,11 @@ function supportsCapability(
 export function seedModelConfig(def: AIProviderDefinition): Partial<DraftModelConfig> | null {
   const seed: Partial<DraftModelConfig> = {};
   if (def.supportsVoice) {
-    const model = def.models.find((m) => m.capabilities.includes("voice")) ?? def.models[0];
+    const model = defaultModelFor(def.id, "voice");
     const voice = def.voices[0];
     if (model && voice) {
       seed.voiceProvider = def.id;
-      seed.voiceModel = model.id;
+      seed.voiceModel = model;
       seed.voiceName = voice.id;
     }
   }
@@ -104,7 +104,7 @@ export async function addProviderKey(
   /** Called once the provider accepted the key, before it is sealed and saved. */
   onValidated?: () => void,
 ): Promise<AddProviderKeyOutcome> {
-  const def = AI_PROVIDERS.find((p) => p.id === input.providerId);
+  const def = getProviderDefinition(input.providerId);
   try {
     const result = await deps.validateKey(input.providerId, input.apiKey, validationModelFor(def));
     if (!result.valid) return { kind: "invalid", error: result.error || undefined };

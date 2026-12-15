@@ -112,9 +112,10 @@ export class GeminiLiveClient implements VoiceClient {
     if (this.config.tools && this.config.tools.length > 0) {
       setup.tools = [
         {
-          // gemini-3.8-live made async (NON_BLOCKING) function calling the
-          // default; pin BLOCKING so dodi waits for each tool result before
-          // speaking, as on earlier Live models (where BLOCKING is the default).
+          // gemini-3.8-live and gemini-4-live default to async (NON_BLOCKING)
+          // function calling; pin BLOCKING so dodi waits for each tool result
+          // before speaking, as on earlier Live models. On 4 Live BLOCKING is
+          // only allowed without a thinkingLevel (MINIMAL), so never send one.
           functionDeclarations: this.config.tools.map((tool) => ({
             ...tool,
             behavior: "BLOCKING",

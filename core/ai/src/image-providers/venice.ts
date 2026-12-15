@@ -8,6 +8,7 @@
  * drawn into a game.
  */
 
+import { getModelDefinition } from "../providers";
 import { VENICE_BASE_URL } from "../venice";
 import type {
   GeneratedImage,
@@ -15,19 +16,12 @@ import type {
   ImageProvider,
 } from "./factory";
 
-/** Aspect ratios Venice's Grok Imagine models accept (from the /models constraints). */
-const GROK_IMAGINE_ASPECT_RATIOS = ["1:1", "16:9", "9:16", "3:4", "3:2", "2:3"];
-
 /**
- * Per-model aspect-ratio support. Models listed with `null` take explicit
- * width/height instead (no `aspectRatios` constraint on Venice); unknown models
- * get the common set.
+ * Ratios for an aspect-ratio model without its own list (an unknown or
+ * catalog model): the set Venice's aspect-ratio models commonly accept.
+ * A model's sizing comes from its definition (`imageSizing` / `aspectRatios`,
+ * built in or server-sent), so a new model needs no adapter change.
  */
-const MODEL_ASPECT_RATIOS: Record<string, string[] | null> = {
-  "grok-imagine-image": GROK_IMAGINE_ASPECT_RATIOS,
-  "grok-imagine-image-2-0": GROK_IMAGINE_ASPECT_RATIOS,
-  "z-image-turbo": null,
-};
 const DEFAULT_ASPECT_RATIOS = ["1:1", "3:2", "16:9", "9:16", "2:3", "3:4", "4:5"];
 
 /** Long edge for width/height models; Venice caps each side at 1280. */
@@ -82,11 +76,17 @@ export class VeniceImageProvider implements ImageProvider {
     prompt: string,
     options?: GenerateImageOptions,
   ): Promise<GeneratedImage> {
-    const supported =
-      this.model in MODEL_ASPECT_RATIOS ? MODEL_ASPECT_RATIOS[this.model] : DEFAULT_ASPECT_RATIOS;
-    const shape = supported
-      ? { aspect_ratio: nearestVeniceAspectRatio(options?.aspectRatio, supported), resolution: "1K" }
-      : veniceDimensions(options?.aspectRatio);
+    const def = getModelDefinition("venice", this.model);
+    const shape =
+      def?.imageSizing === "dimensions"
+        ? veniceDimensions(options?.aspectRatio)
+        : {
+            aspect_ratio: nearestVeniceAspectRatio(
+              options?.aspectRatio,
+              def?.aspectRatios?.length ? def.aspectRatios : DEFAULT_ASPECT_RATIOS,
+            ),
+            resolution: "1K",
+          };
 
     const res = await fetch(`${VENICE_BASE_URL}/image/generate`, {
       method: "POST",

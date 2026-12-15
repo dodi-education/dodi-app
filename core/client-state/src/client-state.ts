@@ -10,7 +10,8 @@ import { type CaptchaStore, createCaptchaStore } from "./captcha-store";
 import { awaitSession } from "./await-session";
 import { type CompanionVolumeStore, createCompanionVolumeStore } from "./companion-volume-store";
 import { type ConnectivityStore, createConnectivityStore } from "./connectivity-store";
-import { createDodiAIClient, type DodiAIClient, IS_DODI_AI_OFFERED } from "./dodi-ai";
+import { createDodiAIClient, type DodiAIClient } from "./dodi-ai";
+import { createDodiAIOffer, type DodiAIOffer } from "./dodi-ai-offer";
 import { createDodiAIBillingStore, type DodiAIBillingStore } from "./dodi-ai-billing-store";
 import { createDodiAIDefaultsStore, type DodiAIDefaultsStore } from "./dodi-ai-defaults-store";
 import { createDodiAIKeyStore, type DodiAIKeyStore } from "./dodi-ai-key-store";
@@ -22,6 +23,7 @@ import { createCharacterAssetStore, type CharacterAssetStore } from "./character
 import { createAssetPublicationStore, type AssetPublicationStore } from "./character-asset-publication";
 import { createDiscoverAssetStore, type DiscoverAssetStore } from "./discover-character-assets";
 import { createKidStore, type KidStore } from "./kid-store";
+import { createModelCatalogStore, type ModelCatalogStore } from "./model-catalog-store";
 import type { ClientPlatform } from "./platform";
 import { createProvidersStore, type ProvidersStore } from "./providers-store";
 import { createExecutionResolver, type ExecutionResolver } from "./resolve-execution";
@@ -44,6 +46,10 @@ export interface ClientState {
   dodiAIKeys: DodiAIKeyStore;
   dodiAIDefaults: DodiAIDefaultsStore;
   dodiAIBilling: DodiAIBillingStore;
+  /** Whether to ask this family, once per device, to turn on its dodi AI credit. */
+  dodiAIOffer: DodiAIOffer;
+  /** The server-sent model catalog, merged over the built-in model registry. */
+  modelCatalog: ModelCatalogStore;
   execution: ExecutionResolver;
   activeKid: ActiveKidStore;
   companionVolume: CompanionVolumeStore;
@@ -92,13 +98,14 @@ export function createClientState(platform: ClientPlatform): ClientState {
   const dataDeps = { api, offlineCache, vault, connectivity };
   const providers = createProvidersStore(api, vault);
   const dodiAI = createDodiAIClient({
-    // Not offered (open beta): no URL, the self-host behaviour everywhere.
-    url: IS_DODI_AI_OFFERED ? platform.dodiAIUrl : null,
+    // No URL (self-host): every dodi AI surface stays hidden.
+    url: platform.dodiAIUrl,
     fetch: platform.fetch,
     getAccessToken: platform.getAccessToken,
   });
   const dodiAIKeys = createDodiAIKeyStore(dodiAI);
   const dodiAIDefaults = createDodiAIDefaultsStore(api);
+  const modelCatalog = createModelCatalogStore({ api, preferences: platform.preferences });
   const account = createAccountStore(api);
   const characterAssets = createCharacterAssetStore({ api, vault });
   const kids = createKidStore(dataDeps);
@@ -137,7 +144,16 @@ export function createClientState(platform: ClientPlatform): ClientState {
     dodiAIKeys,
     dodiAIDefaults,
     dodiAIBilling,
-    execution: createExecutionResolver({ api, dodiAI, dodiAIDefaults, dodiAIKeys, providers }),
+    dodiAIOffer: createDodiAIOffer({ api, dodiAI, dodiAIBilling, preferences: platform.preferences }),
+    modelCatalog,
+    execution: createExecutionResolver({
+      api,
+      dodiAI,
+      dodiAIDefaults,
+      dodiAIKeys,
+      modelCatalog,
+      providers,
+    }),
     activeKid: createActiveKidStore(platform.activeKid),
     companionVolume: createCompanionVolumeStore(platform.preferences),
     companionStage: createCompanionStageStore(),

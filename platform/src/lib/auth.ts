@@ -23,8 +23,8 @@ import { serviceDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { isInvitationOpenFor } from "@/services/account-invitations";
 import {
+  checkInviteGate,
   getRegistrationMode,
-  isInviteCodeActive,
 } from "@/services/registration";
 
 import { passwordOps } from "./auth-password-plugin";
@@ -43,7 +43,8 @@ import { AUTH_RATE_LIMIT } from "./auth-rate-limit";
  * (+ records the invite redemption), atomically with the user row; a login
  * signing up from a family invitation gets no family of its own. This module
  * only gates the insert (REGISTRATION_MODE / invite code / family invitation)
- * and sends the one-time codes.
+ * and sends the one-time codes. A valid invite code is kept in every mode
+ * (an invite link may carry dodi AI credit, reported by /api/whoami).
  *
  * Everything outside this file talks to auth through `resolveAuth` and the
  * routes under /api/auth, so the library stays swappable (later: npub login).
@@ -84,31 +85,11 @@ async function registrationGate<T extends UserCreateInput>(user: T): Promise<{ d
     }
     return { data: { ...user, inviteCode: null } };
   }
-  const mode = getRegistrationMode();
-  if (mode === "closed") {
-    throw new APIError("BAD_REQUEST", {
-      code: "REGISTRATION_CLOSED",
-      message: "Registration is currently closed.",
-    });
+  const verdict = await checkInviteGate(serviceDb, getRegistrationMode(), user.inviteCode);
+  if (!verdict.ok) {
+    throw new APIError("BAD_REQUEST", { code: verdict.code, message: verdict.message });
   }
-  if (mode === "invite") {
-    const code = user.inviteCode?.trim() ?? "";
-    if (!code) {
-      throw new APIError("BAD_REQUEST", {
-        code: "INVITE_CODE_REQUIRED",
-        message: "An invite code is required to register.",
-      });
-    }
-    const active = await isInviteCodeActive(serviceDb, code);
-    if (!active) {
-      throw new APIError("BAD_REQUEST", {
-        code: "INVITE_CODE_INVALID",
-        message: "That invite code is invalid or no longer active.",
-      });
-    }
-    return { data: { ...user, inviteCode: code } };
-  }
-  return { data: { ...user, inviteCode: null } };
+  return { data: { ...user, inviteCode: verdict.inviteCode } };
 }
 
 const OTP_KIND: Record<string, AuthCodeKind> = {

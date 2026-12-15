@@ -46,6 +46,36 @@ features:
       - "clients/mobile/src/app/(auth)/register.tsx"
       - "clients/mobile/src/app/finish-setup.tsx"
 
+  - id: auth.invite-link
+    area: auth
+    title: Invite links (/register?invite=CODE) with a locked code that may carry dodi AI credit
+    web: done
+    mobile: done
+    core: [client-state]
+    notes: >-
+      The code is sent in every registration mode and shown read-only; an
+      invalid code unlocks the field. Credit is recorded on the platform
+      redemption and booked by ai.dodi.app on first contact (whoami grant).
+      Codes are managed in the ops console (dodi-com/ops/admin).
+    web_paths:
+      - "clients/web/src/app/(auth)/register/page.tsx"
+    mobile_paths:
+      - "clients/mobile/src/app/(auth)/register.tsx"
+
+  - id: settings.dodi-ai-offer
+    area: settings
+    title: One-time "turn on dodi AI" offer for a family with credit and no AI set up
+    web: done
+    mobile: done
+    core: [client-state]
+    notes: >-
+      Asked once per account and device after unlock (core: dodi-ai-offer);
+      enabling still requires the AI sharing consent (App Store 5.1.2(i)).
+    web_paths:
+      - "clients/web/src/components/parent/dodi-ai-offer-dialog.tsx"
+    mobile_paths:
+      - "clients/mobile/src/components/parent/dodi-ai-offer-dialog.tsx"
+
   - id: auth.password-reset
     area: auth
     title: Forgot / change password (nsec-verified vault re-wrap)
@@ -514,13 +544,18 @@ features:
       Venice (OpenAI-compatible, text + image, no voice) is a BYOK provider
       and backs dodi AI's thinking, game and image categories; voice stays on
       xAI. Core-only change (registry + adapters), so both clients pick it up.
-      Open beta: dodi AI is switched off (IS_DODI_AI_OFFERED in
-      core/client-state/src/dodi-ai.ts), so both clients show own keys only,
-      untabbed, as in self-host mode.
+      dodi AI shows wherever the control-plane URL is configured (no URL is
+      self-host mode). Families without credit see a zero balance; credit
+      comes from invite codes and ops for now (no top-ups yet).
       Voice is optional (all-or-nothing, "Select provider/model" clears it),
       so a Venice-only account can save. Every added key seeds its default
       model per supported capability into the categories still unset
       (core: seedModelConfig + fillUnsetCategories), on both clients.
+      Model lists are server-sent: platform_config `model_catalog` (GET
+      /api/public/model-catalog) is merged over the built-in registry by
+      core (ai/model-catalog + client-state/model-catalog-store), so models
+      can be added, hidden or made the seed without an app release; both
+      clients (and the CLI) load it through the same store.
     web_paths: ["clients/web/src/app/parent/settings/ai-providers/page.tsx"]
     mobile_paths:
       - "clients/mobile/src/app/parent/settings/ai-providers.tsx"

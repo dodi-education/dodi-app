@@ -7,6 +7,7 @@ export * from "./kid-store";
 export * from "./game-store";
 export * from "./providers-store";
 export * from "./dodi-ai";
+export * from "./dodi-ai-offer";
 export * from "./dodi-ai-key-store";
 export * from "./dodi-ai-defaults-store";
 export * from "./dodi-ai-billing-store";

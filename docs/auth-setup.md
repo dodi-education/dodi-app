@@ -9,8 +9,9 @@ Four things are layered on top of email + password:
 
 1. **Registration modes** (`open` / `invite` / `closed`) via the
    `REGISTRATION_MODE` env var on the platform.
-2. **Invite codes** — admin-managed rows in `invite_codes` (no UI), enforced in
-   a Better Auth database hook before any user row is written.
+2. **Invite codes**: rows in `invite_codes`, enforced in a Better Auth
+   database hook before any user row is written. A code can carry dodi AI
+   credit and travels as an invite link (`/register?invite=CODE`).
 3. **Email confirmation + delivery** — a 6-digit one-time code, entered in-page,
    sent through **Resend**. Confirmation is required, and it is also our
    account-enumeration protection.
@@ -33,15 +34,17 @@ invite tables, `redeem_invite_code` / `is_invite_code_active`, and
 # local Postgres (repo root)
 docker compose -f docker-compose.dev.yml up -d
 pnpm --filter @dodi/platform db:migrate
-pnpm --filter @dodi/platform db:seed     # seeds an active DODI-BETA code
+pnpm --filter @dodi/platform db:seed     # seeds DODI-BETA and DODI-CREDITS (€5 dodi AI credit)
 ```
 
 `db:reset` rebuilds the local database from scratch (it wipes data).
 
-Manage codes with SQL (no admin UI):
+Manage codes in the ops console (dodi-com/ops/admin, "Invite codes": create,
+edit, deactivate, copy the invite link) or with SQL:
 
 ```sql
-insert into public.invite_codes (code, note) values ('FRIENDS-2026', 'launch batch');
+insert into public.invite_codes (code, note, dodi_ai_credit_cents)
+values ('FRIENDS-2026', 'launch batch', 500);
 update public.invite_codes set is_active = false where code = 'FRIENDS-2026';
 -- who redeemed what:
 select c.code, r.account_id, r.redeemed_at
@@ -49,8 +52,19 @@ from public.invite_code_redemptions r
 join public.invite_codes c on c.id = r.invite_code_id;
 ```
 
-Codes are **reusable while active**; every redemption is recorded. `max_uses` is
-reserved for future per-code limits (null = unlimited).
+Codes are **reusable while active** and until `max_uses` redemptions (null =
+unlimited); every redemption is recorded. Codes are never deleted, deactivate
+them instead.
+
+**Invite links and dodi AI credit.** `/register?invite=CODE` fills the code in
+and locks it, in every registration mode (in `open` mode a supplied code must
+be active too, else `INVITE_CODE_INVALID`). `dodi_ai_credit_cents` is copied
+onto the redemption when the family signs up, so editing a code only affects
+later sign-ups. The platform never calls ai.dodi.app: it reports the grant as
+`inviteCreditGrant` on `GET /api/whoami`, and ai books it into its ledger
+(`source_event = 'invite_grant'`, key `invite_grant:<redemption id>`, extra
+bucket) on the family's first billing or keys request. After unlock, the apps
+then offer once to turn dodi AI on (with the AI sharing consent).
 
 ## 2. Platform env
 
@@ -184,7 +198,8 @@ always pass (`TURNSTILE_SITE_KEY=1x00000000000000000000AA`,
   cannot be used to flood someone's inbox.
 - Before any user row is inserted, the **registration gate** in
   `platform/src/lib/auth.ts` reads `REGISTRATION_MODE` and validates the invite
-  code via `is_invite_code_active`. It runs for **every** new user, so it cannot
+  code via `is_invite_code_active` (`checkInviteGate` in
+  `services/registration.ts`). It runs for **every** new user, so it cannot
   be bypassed. Failures come back as HTTP 400 with a message (codes
   `REGISTRATION_CLOSED`, `INVITE_CODE_REQUIRED`, `INVITE_CODE_INVALID`).
 - A sign-up from a **family invitation** (`/join/{id}`, field

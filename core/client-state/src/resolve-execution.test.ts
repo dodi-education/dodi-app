@@ -26,6 +26,9 @@ const state = vi.hoisted(() => ({
 
 import { createExecutionResolver } from "./resolve-execution";
 
+/** A catalog store that has nothing to load (the built-in registry stays). */
+const modelCatalog = { getState: () => ({ load: async () => {} }) } as never;
+
 const { resolveExecution } = createExecutionResolver({
   api: { request: () => Promise.reject(new Error("unused")) } as never,
   dodiAI: {
@@ -33,6 +36,7 @@ const { resolveExecution } = createExecutionResolver({
     request: () => Promise.reject(new Error("unused")),
   },
   dodiAIDefaults: { getState: () => ({ load: async () => state.defaults }) } as never,
+  modelCatalog,
   dodiAIKeys: {
     getState: () => ({
       load: async () => state.managedKeys,
@@ -215,6 +219,7 @@ describe("resolveGame / resolveImage / resolveThinking — from the account conf
       dodiAI: { isConfigured: () => false, request: () => Promise.reject(new Error("unused")) },
       dodiAIDefaults: { getState: () => ({ load: async () => null }) } as never,
       dodiAIKeys: { getState: () => ({ load: async () => null, getKey: () => null }) } as never,
+      modelCatalog,
       providers: {
         getState: () => ({
           providers: { anthropic: {}, gemini: {} },
@@ -254,6 +259,7 @@ describe("refreshKeys", () => {
       dodiAI: { isConfigured: () => true, request: () => Promise.reject(new Error("unused")) },
       dodiAIDefaults: { getState: () => ({ load: async () => null }) } as never,
       dodiAIKeys: { getState: () => ({ keys, refresh }) } as never,
+      modelCatalog,
       providers: { getState: () => ({}) } as never,
     });
 

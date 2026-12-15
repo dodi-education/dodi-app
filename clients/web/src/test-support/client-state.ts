@@ -56,6 +56,7 @@ export function testClientState(opts: {
         dodiAI: { isConfigured: () => false, request: () => Promise.reject(new Error("off")) },
         dodiAIDefaults: notConfigured as never,
         dodiAIKeys: notConfigured as never,
+        modelCatalog: { getState: () => ({ load: async () => {} }) } as never,
         providers,
       }),
     },

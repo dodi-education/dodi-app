@@ -1,5 +1,6 @@
 import { Redirect, Slot, useGlobalSearchParams, usePathname } from "expo-router";
 
+import { DodiAIOfferDialog } from "@/components/parent/dodi-ai-offer-dialog";
 import { ParentAccessGuard } from "@/components/parent/parent-access-guard";
 import { ParentPinGate } from "@/components/parent/parent-pin-gate";
 import { ParentShell } from "@/components/shared/parent-shell";
@@ -10,7 +11,8 @@ import { useSession } from "@/lib/session";
  * The parent area (web: app/parent/layout): signed in, vault open, parent PIN
  * (if set) solved, then the web's phone shell (top bar + drawer). No tab bar,
  * no native headers. ParentAccessGuard keeps scoped family members on the
- * pages they were granted.
+ * pages they were granted. DodiAIOfferDialog asks a family with invite
+ * credit, once, to turn dodi AI on.
  */
 export default function ParentLayout() {
   const isSignedIn = useSession((s) => s.isSignedIn);
@@ -32,6 +34,7 @@ export default function ParentLayout() {
           <ParentAccessGuard>
             <Slot />
           </ParentAccessGuard>
+          <DodiAIOfferDialog />
         </ParentShell>
       </ParentPinGate>
     </VaultGate>

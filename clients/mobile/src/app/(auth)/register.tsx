@@ -1,4 +1,4 @@
-import { Link, useRouter } from "expo-router";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { useTranslations } from "use-intl";
@@ -47,11 +47,16 @@ export default function RegisterScreen() {
   const tc = useTranslations("common");
   const { locale } = useLocaleSetting();
   const router = useRouter();
+  // An invite link (`/register?invite=CODE`) fills in the code and locks it,
+  // in any registration mode; it may carry dodi AI credit (web: same).
+  const { invite } = useLocalSearchParams<{ invite?: string }>();
+  const inviteFromLink = typeof invite === "string" ? invite.trim().slice(0, 64) : "";
   const [mode, setMode] = useState<RegistrationMode | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const [inviteCode, setInviteCode] = useState(inviteFromLink);
+  const [isInviteLocked, setIsInviteLocked] = useState(Boolean(inviteFromLink));
   const [isImportingNsec, setIsImportingNsec] = useState(false);
   const [importedNsec, setImportedNsec] = useState("");
   const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
@@ -94,6 +99,8 @@ export default function RegisterScreen() {
     setIsLoading(false);
     if (failure) {
       setError(t(failure));
+      // A dead link's code must not trap the parent: let them fix or clear it.
+      if (failure === "invalidInviteCode") setIsInviteLocked(false);
       return;
     }
     setPassword("");
@@ -243,16 +250,22 @@ export default function RegisterScreen() {
         </CardHeader>
         <CardContent>
           <View className="flex flex-col gap-4">
-            {mode === "invite" ? (
+            {mode === "invite" || isInviteLocked || inviteCode ? (
               <View className="flex flex-col gap-2">
                 <Label>{t("inviteCode")}</Label>
                 <Input
                   placeholder={t("inviteCodePlaceholder")}
                   value={inviteCode}
                   onChangeText={setInviteCode}
+                  editable={!isInviteLocked}
+                  className={isInviteLocked ? "bg-muted text-muted-foreground" : undefined}
                   autoCapitalize="none"
                   accessibilityLabel={t("inviteCode")}
+                  accessibilityHint={isInviteLocked ? t("inviteCodeLocked") : undefined}
                 />
+                {isInviteLocked ? (
+                  <Text className="text-xs text-muted-foreground">{t("inviteCodeLocked")}</Text>
+                ) : null}
               </View>
             ) : null}
             <View className="flex flex-col gap-2">

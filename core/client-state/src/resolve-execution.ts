@@ -12,13 +12,14 @@
  * caller shows its existing "configure a provider" affordance. Keys are
  * resolved on the device and live in memory only.
  */
-import { AI_PROVIDERS } from "@dodi/ai/providers";
+import { defaultModelFor, getProviderDefinition } from "@dodi/ai/providers";
 import type { InferenceProvider } from "@dodi/billing-contract";
 import { DODI_DEFAULT_MODEL, type AccountModelConfig, type AIProviderId } from "@dodi/types/ai";
 
 import type { DodiAIClient } from "./dodi-ai";
 import type { DodiAIDefaultsStore } from "./dodi-ai-defaults-store";
 import type { DodiAIKeyStore } from "./dodi-ai-key-store";
+import type { ModelCatalogStore } from "./model-catalog-store";
 import type { PlatformApi } from "./platform";
 import type { ProvidersStore } from "./providers-store";
 
@@ -65,6 +66,8 @@ export interface ExecutionResolverDeps {
   dodiAI: DodiAIClient;
   dodiAIDefaults: DodiAIDefaultsStore;
   dodiAIKeys: DodiAIKeyStore;
+  /** Loaded before resolving, so model lookups downstream see the server catalog. */
+  modelCatalog: ModelCatalogStore;
   providers: ProvidersStore;
 }
 
@@ -102,7 +105,7 @@ export function createExecutionResolver(deps: ExecutionResolverDeps): ExecutionR
     // instead of being sent to the wrong API.
     const explicit =
       input.model && input.model !== DODI_DEFAULT_MODEL ? input.model : null;
-    const catalog = AI_PROVIDERS.find((p) => p.id === recommended.provider)?.models ?? [];
+    const catalog = getProviderDefinition(recommended.provider)?.models ?? [];
     const model =
       explicit && catalog.some((m) => m.id === explicit) ? explicit : recommended.model;
 
@@ -124,10 +127,8 @@ export function createExecutionResolver(deps: ExecutionResolverDeps): ExecutionR
 
   const resolveByok = async (input: ResolveExecutionInput): Promise<ResolvedExecution | null> => {
     const provider = input.provider as Exclude<AIProviderId, "dodi">;
-    const def = AI_PROVIDERS.find((p) => p.id === provider);
     const model =
-      input.model ??
-      def?.models.find((m) => m.capabilities.includes(CATEGORY_CAPABILITY[input.category]))?.id;
+      input.model || defaultModelFor(provider, CATEGORY_CAPABILITY[input.category]) || undefined;
 
     const store = deps.providers.getState();
     if (!store.providers) await store.load();
@@ -142,8 +143,10 @@ export function createExecutionResolver(deps: ExecutionResolverDeps): ExecutionR
     };
   };
 
-  const resolveExecution = (input: ResolveExecutionInput): Promise<ResolvedExecution | null> =>
-    input.provider === "dodi" ? resolveManaged(input) : resolveByok(input);
+  const resolveExecution = async (input: ResolveExecutionInput): Promise<ResolvedExecution | null> => {
+    await deps.modelCatalog.getState().load();
+    return input.provider === "dodi" ? resolveManaged(input) : resolveByok(input);
+  };
 
   const loadConfig = async (): Promise<AccountModelConfig | null> => {
     const res = await deps.api.request("/api/ai/config");

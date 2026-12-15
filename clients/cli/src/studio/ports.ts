@@ -16,6 +16,7 @@ import path from "node:path";
 
 import type { RenderGameInput } from "@dodi/ai/game-agent-tools";
 import { rewardAssetOptions } from "@dodi/client-state/character-asset-store";
+import { createModelCatalogStore } from "@dodi/client-state/model-catalog-store";
 import { createExecutionResolver } from "@dodi/client-state/resolve-execution";
 import { createTelemetry } from "@dodi/client-state/telemetry";
 import type { ProvidersStore } from "@dodi/client-state/providers-store";
@@ -85,6 +86,15 @@ function keysStore(keys: Partial<Record<AIProviderId, string>>): ProvidersStore 
   })) as unknown as ProvidersStore;
 }
 
+/** In-memory key-value storage: nothing a CLI run needs to keep. */
+function memoryPreferences() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
+}
+
 /** The apps' execution resolver on the agent's keys; dodi AI is not offered to agents. */
 export function createCliExecution(conn: Connection, keys: Partial<Record<AIProviderId, string>>) {
   const unavailable = { isConfigured: () => false, request: async () => new Response(null, { status: 503 }) };
@@ -100,6 +110,9 @@ export function createCliExecution(conn: Connection, keys: Partial<Record<AIProv
     dodiAI: unavailable,
     dodiAIDefaults: noStore as never,
     dodiAIKeys: noStore as never,
+    // The server catalog (output caps, image sizing of new models); a CLI
+    // run is short-lived, so it is fetched per run and kept in memory.
+    modelCatalog: createModelCatalogStore({ api: conn.client, preferences: memoryPreferences() }),
     providers: keysStore(keys),
   });
 }

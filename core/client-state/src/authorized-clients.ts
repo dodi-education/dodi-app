@@ -25,7 +25,7 @@ import {
   selectAgentProviderKeys,
 } from "@dodi/protocol/agent-provider-keys";
 import { CURRENT_DEVICE_HEADER } from "@dodi/protocol/client-headers";
-import { AI_PROVIDERS } from "@dodi/ai/providers";
+import { getProviderDefinition } from "@dodi/ai/providers";
 import type { AccountModelConfig, AIProviderId } from "@dodi/types/ai";
 import {
   AGENT_EXPIRY_DAYS,
@@ -148,7 +148,7 @@ export async function loadStudioProviders(api: PlatformApi): Promise<AIProviderI
 /** {@link loadStudioProviders} as display names ("Anthropic Claude", …). */
 export async function loadStudioProviderNames(api: PlatformApi): Promise<string[]> {
   const ids = await loadStudioProviders(api);
-  return ids.map((id) => AI_PROVIDERS.find((p) => p.id === id)?.name ?? id);
+  return ids.map((id) => getProviderDefinition(id as AIProviderId)?.name ?? id);
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   saveModelConfig,
   voiceProviderPatch,
 } from "./model-config";
+import type { ModelCatalogStore } from "./model-catalog-store";
 import type { PlatformApi } from "./platform";
 import type { ProvidersStore, ProvidersStoreState } from "./providers-store";
 
@@ -47,24 +48,27 @@ const VENICE_THINKING: DraftModelConfig = {
   thinkingModel: "claude-opus-5-5",
 };
 
+/** A catalog store that has nothing to load (the built-in registry stays). */
+const NO_CATALOG = { getState: () => ({ load: async () => {} }) } as unknown as ModelCatalogStore;
+
 describe("loading", () => {
   it("loads the vault's providers first, then maps the saved config to a draft", async () => {
     const load = vi.fn(async () => ({}));
     const api = fakeApi(
       new Response(JSON.stringify({ voiceProvider: "xai", voiceModel: "m", voiceName: "ara", gameProvider: "anthropic" })),
     );
-    const draft = await loadModelConfigDraft({ api, providers: fakeProviders(load) });
+    const draft = await loadModelConfigDraft({ api, providers: fakeProviders(load), modelCatalog: NO_CATALOG });
     expect(load).toHaveBeenCalled();
     expect(draft).toEqual({ ...EMPTY_DRAFT, voiceProvider: "xai", voiceModel: "m", voiceName: "ara", gameProvider: "anthropic" });
   });
 
   it("is null without a saved config or when the vault is locked", async () => {
     await expect(
-      loadModelConfigDraft({ api: fakeApi(new Response("null")), providers: fakeProviders() }),
+      loadModelConfigDraft({ api: fakeApi(new Response("null")), providers: fakeProviders(), modelCatalog: NO_CATALOG }),
     ).resolves.toBeNull();
     const locked = fakeProviders(vi.fn(async () => Promise.reject(new Error("Vault is locked"))));
     const api = fakeApi(new Response("{}"));
-    await expect(loadModelConfigDraft({ api, providers: locked })).resolves.toBeNull();
+    await expect(loadModelConfigDraft({ api, providers: locked, modelCatalog: NO_CATALOG })).resolves.toBeNull();
     expect(api.request).not.toHaveBeenCalled();
   });
 });

@@ -5,14 +5,14 @@
  * provider exists) and the derived states (customized, needs credits).
  * "Enabled" is derived: any category on "dodi"; there is no stored flag.
  */
-import { AI_PROVIDERS } from "@dodi/ai/providers";
+import { getProviderDefinition } from "@dodi/ai/providers";
 import type { BillingStatusResponse } from "@dodi/billing-contract";
 import { type AIProviderId, DODI_DEFAULT_MODEL } from "@dodi/types/ai";
 
 import type { DodiAIBillingStore } from "./dodi-ai-billing-store";
 import type { DodiAIDefaultsStore } from "./dodi-ai-defaults-store";
 import type { DodiAIKeyStatus, DodiAIKeyStore } from "./dodi-ai-key-store";
-import { type DraftModelConfig, usesDodiAI } from "./model-config";
+import { defaultModelFor, type DraftModelConfig, usesDodiAI } from "./model-config";
 import type { ProvidersStore } from "./providers-store";
 
 const CATEGORIES = ["voice", "thinking", "game", "image"] as const;
@@ -98,7 +98,7 @@ export function byokFallbackConfig(
 ): DraftModelConfig | null {
   const byokWith = (flag: SupportFlag) =>
     vaultProviderIds
-      .map((id) => AI_PROVIDERS.find((p) => p.id === id))
+      .map((id) => getProviderDefinition(id))
       .find((def) => def && !def.isManaged && def[flag]);
 
   const next: DraftModelConfig = { ...config };
@@ -106,23 +106,23 @@ export function byokFallbackConfig(
     const def = byokWith("supportsVoice");
     if (!def) return null;
     next.voiceProvider = def.id;
-    next.voiceModel = (def.models.find((m) => m.capabilities.includes("voice")) ?? def.models[0])?.id ?? "";
+    next.voiceModel = defaultModelFor(def.id, "voice");
     next.voiceName = def.voices[0]?.id ?? "";
   }
   if (config.thinkingProvider === "dodi") {
     const def = byokWith("supportsThinking");
     next.thinkingProvider = def?.id ?? "";
-    next.thinkingModel = def?.models.find((m) => m.capabilities.includes("thinking"))?.id ?? "";
+    next.thinkingModel = def ? defaultModelFor(def.id, "thinking") : "";
   }
   if (config.gameProvider === "dodi") {
     const def = byokWith("supportsAgentic");
     next.gameProvider = def?.id ?? "";
-    next.gameModel = def?.models.find((m) => m.capabilities.includes("agentic"))?.id ?? "";
+    next.gameModel = def ? defaultModelFor(def.id, "agentic") : "";
   }
   if (config.imageProvider === "dodi") {
     const def = byokWith("supportsImage");
     next.imageProvider = def?.id ?? "";
-    next.imageModel = def?.models.find((m) => m.capabilities.includes("image"))?.id ?? "";
+    next.imageModel = def ? defaultModelFor(def.id, "image") : "";
   }
   return next;
 }

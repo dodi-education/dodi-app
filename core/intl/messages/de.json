@@ -85,7 +85,8 @@
     "updatePasswordFailed": "Wir konnten dein Passwort nicht aktualisieren. Bitte versuche es erneut.",
     "termsConsent": "Ich bin Elternteil oder erziehungsberechtigt, mindestens 18 Jahre alt und akzeptiere die <terms>Nutzungsbedingungen</terms>. Die <privacy>Datenschutzerklärung</privacy> habe ich gelesen.",
     "termsRequired": "Bitte bestätige, dass du erziehungsberechtigt bist und die Nutzungsbedingungen akzeptierst.",
-    "accountDeleted": "Dein Profil wurde gelöscht."
+    "accountDeleted": "Dein Profil wurde gelöscht.",
+    "inviteCodeLocked": "Dein Einladungscode wurde aus dem Link übernommen."
   },
   "vault": {
     "saveKeyTitle": "Sichere deinen Kontoschlüssel",
@@ -312,7 +313,7 @@
     "managedResetRecommended": "Auf dodis Empfehlung zurücksetzen",
     "managedBalanceAsOf": "Guthaben {amount} · Stand {date}",
     "managedNeedsCredits": "Dein dodi AI Guthaben ist aufgebraucht.",
-    "managedNeedsCreditsHint": "Lade Guthaben auf, um dodi AI zu nutzen. Aufladungen kommen bald — bis dahin nutze bitte deine eigenen API Schlüssel.",
+    "managedNeedsCreditsHint": "Guthaben für dodi AI gibt es derzeit nur mit einer Einladung. Bis dahin nutze bitte deine eigenen API Schlüssel.",
     "managedEnableFailed": "dodi AI konnte nicht eingeschaltet werden. Bitte versuche es erneut.",
     "managedUnavailable": "dodi AI ist gerade nicht verfügbar. Bitte versuche es später erneut.",
     "managedProviderOption": "dodi AI (empfohlen)",
@@ -365,6 +366,14 @@
     "leaveAccountRowMeta": "Du verlierst den Zugriff auf dieses Konto und seine Kinder. Dein Profil bleibt. Zurück geht es nur mit einer neuen Einladung.",
     "leaveAccountButton": "Konto verlassen",
     "leaveAccountLeaving": "Wird verlassen…"
+  },
+  "dodiAIOffer": {
+    "title": "Du hast {amount} dodi AI Guthaben",
+    "description": "Deine Einladung enthält dodi AI Guthaben. Schalte dodi AI ein, dann können deine Kinder sofort loslegen, ganz ohne API Schlüssel. Für jede Aufgabe wird das beste Modell gewählt, und du kannst später alles in den Einstellungen ändern.",
+    "enable": "dodi AI einschalten",
+    "enabling": "Wird eingerichtet…",
+    "later": "Später",
+    "enabled": "Fertig: dodi AI ist eingeschaltet. Viel Spaß!"
   },
   "parentPin": {
     "settingsTitle": "Eltern-PIN",

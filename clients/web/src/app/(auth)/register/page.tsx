@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import {
@@ -39,7 +39,7 @@ import { siteUrl } from "@/lib/site-links";
 
 const isNpubConflict = (error: unknown): boolean => error instanceof NpubConflictError;
 
-export default function RegisterPage() {
+function RegisterCard() {
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -49,7 +49,11 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  // An invite link (`/register?invite=CODE`) fills in the code and locks it,
+  // in any registration mode; it may carry dodi AI credit.
+  const inviteFromLink = (useSearchParams().get("invite") ?? "").trim().slice(0, 64);
+  const [inviteCode, setInviteCode] = useState(inviteFromLink);
+  const [isInviteLocked, setIsInviteLocked] = useState(Boolean(inviteFromLink));
   // Advanced: bring an existing Nostr key as the account key (empty = generate).
   const [importedNsec, setImportedNsec] = useState("");
   const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
@@ -126,6 +130,8 @@ export default function RegisterPage() {
     );
     if (failure) {
       setError(t(failure));
+      // A dead link's code must not trap the parent: let them fix or clear it.
+      if (failure === "invalidInviteCode") setIsInviteLocked(false);
       setLoading(false);
       return;
     }
@@ -334,7 +340,7 @@ export default function RegisterPage() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleRegister} className="flex flex-col gap-4">
-          {mode === "invite" && (
+          {(mode === "invite" || isInviteLocked || inviteCode) && (
             <div className="flex flex-col gap-2">
               <Label htmlFor="invite-code">{t("inviteCode")}</Label>
               <Input
@@ -343,8 +349,16 @@ export default function RegisterPage() {
                 placeholder={t("inviteCodePlaceholder")}
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
-                required
+                readOnly={isInviteLocked}
+                aria-describedby={isInviteLocked ? "invite-code-locked" : undefined}
+                className={isInviteLocked ? "bg-muted text-muted-foreground" : undefined}
+                required={mode === "invite"}
               />
+              {isInviteLocked ? (
+                <p id="invite-code-locked" className="text-xs text-muted-foreground">
+                  {t("inviteCodeLocked")}
+                </p>
+              ) : null}
             </div>
           )}
           <div className="flex flex-col gap-2">
@@ -453,5 +467,14 @@ export default function RegisterPage() {
         </p>
       </CardFooter>
     </Card>
+  );
+}
+
+export default function RegisterPage() {
+  // useSearchParams needs a Suspense boundary for the build-time prerender.
+  return (
+    <Suspense fallback={null}>
+      <RegisterCard />
+    </Suspense>
   );
 }

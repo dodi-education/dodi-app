@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { applyModelCatalog, MODEL_CATALOG_VERSION } from "../model-catalog";
 import {
   imageMimeType,
   nearestVeniceAspectRatio,
@@ -68,6 +69,46 @@ describe("VeniceImageProvider", () => {
       aspectRatio: "4:5",
     });
     expect(lastBody().aspect_ratio).toBe("3:4");
+  });
+
+  it("passes 4:5 through unchanged for Nano Banana 3, at 1K", async () => {
+    mockFetchOnce({ images: ["QUJD"] });
+    await new VeniceImageProvider("k", "nano-banana-3").generateImage("owl", {
+      aspectRatio: "4:5",
+    });
+    expect(lastBody()).toMatchObject({ model: "nano-banana-3", aspect_ratio: "4:5", resolution: "1K" });
+  });
+
+  it("sizes a catalog-sent model from its definition, with no adapter change", async () => {
+    applyModelCatalog({
+      version: MODEL_CATALOG_VERSION,
+      providers: {
+        venice: {
+          models: [
+            { id: "flux-9", name: "Flux 9", capabilities: ["image"], aspectRatios: ["1:1", "21:9"] },
+            { id: "pixel-9", name: "Pixel 9", capabilities: ["image"], imageSizing: "dimensions" },
+          ],
+        },
+      },
+    });
+    try {
+      mockFetchOnce({ images: ["QUJD"] });
+      await new VeniceImageProvider("k", "flux-9").generateImage("owl", { aspectRatio: "16:9" });
+      expect(lastBody().aspect_ratio).toBe("21:9");
+
+      vi.unstubAllGlobals();
+      mockFetchOnce({ images: ["QUJD"] });
+      await new VeniceImageProvider("k", "pixel-9").generateImage("owl", { aspectRatio: "1:1" });
+      expect(lastBody()).toMatchObject({ width: 1024, height: 1024 });
+    } finally {
+      applyModelCatalog(null);
+    }
+  });
+
+  it("uses the common ratio set for a model it knows nothing about", async () => {
+    mockFetchOnce({ images: ["QUJD"] });
+    await new VeniceImageProvider("k", "brand-new-model").generateImage("owl", { aspectRatio: "4:5" });
+    expect(lastBody()).toMatchObject({ aspect_ratio: "4:5", resolution: "1K" });
   });
 
   it("sends width/height for models without aspect-ratio support", async () => {

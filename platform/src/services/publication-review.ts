@@ -7,7 +7,7 @@
  * the environment — a parent's BYOK key cannot review on dodi's behalf. Config
  * lives in three server-only env vars:
  *
- *   SECURITY_AGENT_PROVIDER  anthropic      (an AI_PROVIDERS id)
+ *   SECURITY_AGENT_PROVIDER  anthropic      (a BUILT_IN_AI_PROVIDERS id)
  *   SECURITY_AGENT_MODEL     claude-…       (a "thinking"-capable model)
  *   SECURITY_AGENT_KEY       sk-…           (the provider API key)
  *

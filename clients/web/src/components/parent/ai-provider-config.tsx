@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { clientState } from "@/lib/client-state";
 import { useDodiAIKeyStore } from "@/stores/dodi-ai-key-store";
+import { useModelCatalogStore } from "@/stores/model-catalog-store";
 import { useProvidersStore } from "@/stores/providers-store";
 import {
   byokProviderOptions,
@@ -47,15 +48,18 @@ export function AIProviderConfig() {
 
   const dodiConfigured = isDodiAIConfigured();
   const keyStatus = useDodiAIKeyStore((s) => s.status);
+  // Re-render the pickers when the server catalog changes the model lists.
+  useModelCatalogStore((s) => s.revision);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      // The vault's keys first, then the saved config; null when none (or the
-      // vault is locked: the gate handles unlocking).
+      // The model catalog and the vault's keys first, then the saved config;
+      // null when none (or the vault is locked: the gate handles unlocking).
       const draft = await loadModelConfigDraft({
         api: dodi,
         providers: clientState.providers,
+        modelCatalog: clientState.modelCatalog,
       });
       if (cancelled) return;
       if (draft) setConfig(draft);

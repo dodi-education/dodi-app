@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
-import { AI_PROVIDERS } from "@dodi/ai/providers";
+import { getProviderDefinition } from "@dodi/ai/providers";
 
 import { addableProviders, addProviderKey, byokKeyRows, validationModelFor } from "./byok-keys";
 import type { ProvidersStore } from "./providers-store";
@@ -17,7 +17,7 @@ function fakeProviders(existing: Record<string, unknown> = {}) {
 describe("BYOK keys", () => {
   it("lists previews and the providers still addable (never managed ones)", () => {
     const stored = { xai: { key: "secret", keyPreview: "abcd", addedAt: "2026-01-01" } };
-    const xaiName = AI_PROVIDERS.find((p) => p.id === "xai")?.name;
+    const xaiName = getProviderDefinition("xai")?.name;
     expect(byokKeyRows(stored)).toEqual([
       { id: "xai", name: xaiName, keyPreview: "abcd", addedAt: "2026-01-01" },
     ]);
@@ -28,7 +28,7 @@ describe("BYOK keys", () => {
   });
 
   it("validates with a non-live model", () => {
-    const gemini = AI_PROVIDERS.find((p) => p.id === "gemini");
+    const gemini = getProviderDefinition("gemini");
     expect(validationModelFor(gemini)).toBe("gemini-3.8-flash");
   });
 

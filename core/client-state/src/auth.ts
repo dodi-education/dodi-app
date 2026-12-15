@@ -120,6 +120,7 @@ export interface RegistrationInput {
   password: string;
   confirmPassword: string;
   mode: RegistrationMode;
+  /** Required in invite mode; otherwise only set by an invite link (`?invite=`). */
   inviteCode: string;
   /** Advanced: bring an existing Nostr key as the account key ("" = generate). */
   importedNsec: string;
@@ -246,7 +247,9 @@ export async function startRegistration(
         {
           email: input.email,
           password: input.password,
-          inviteCode: input.mode === "invite" ? input.inviteCode.trim() : undefined,
+          // Any mode: in open mode a code only comes from an invite link,
+          // which may carry dodi AI credit.
+          inviteCode: input.inviteCode.trim() || undefined,
         },
         captchaHeaders(input.captchaToken),
       )

@@ -5,10 +5,16 @@
  * four pickers (Voice / Thinking / Game generation / Image) offer. Per-category
  * provider choice is how dodi AI combines with the parent's own keys.
  */
-import { AI_PROVIDERS } from "@dodi/ai/providers";
-import { type AccountModelConfig, type AIProviderId, DODI_DEFAULT_MODEL } from "@dodi/types/ai";
+import { defaultModelFor as registryDefaultModel, getProviderDefinition } from "@dodi/ai/providers";
+import {
+  type AccountModelConfig,
+  type AIProviderId,
+  DODI_DEFAULT_MODEL,
+  type ModelPickerCapability,
+} from "@dodi/types/ai";
 import type { VaultProviders } from "@dodi/vault";
 
+import type { ModelCatalogStore } from "./model-catalog-store";
 import type { PlatformApi } from "./platform";
 import type { ProvidersStore } from "./providers-store";
 
@@ -38,7 +44,7 @@ export const EMPTY_DRAFT: DraftModelConfig = {
 };
 
 /** What a picker filters providers and models on. */
-export type ModelCapability = "voice" | "thinking" | "agentic" | "image";
+export type ModelCapability = ModelPickerCapability;
 
 export interface ProviderOption {
   id: AIProviderId;
@@ -60,16 +66,18 @@ export function draftFromConfig(cfg: AccountModelConfig): DraftModelConfig {
 }
 
 /**
- * The page's initial state: the vault's provider keys first (they decide which
- * pickers show), then the saved config. Null when there is no saved config or
- * anything failed (a locked vault is the gate's job).
+ * The page's initial state: the model catalog and the vault's provider keys
+ * first (they decide which pickers and models show), then the saved config.
+ * Null when there is no saved config or anything failed (a locked vault is
+ * the gate's job).
  */
 export async function loadModelConfigDraft(deps: {
   api: PlatformApi;
   providers: ProvidersStore;
+  modelCatalog: ModelCatalogStore;
 }): Promise<DraftModelConfig | null> {
   try {
-    await deps.providers.getState().load();
+    await Promise.all([deps.modelCatalog.getState().load(), deps.providers.getState().load()]);
     const res = await deps.api.request("/api/ai/config");
     if (!res.ok) return null;
     const cfg = (await res.json()) as AccountModelConfig | null;
@@ -170,7 +178,7 @@ export function usesDodiAI(config: {
 export function byokProviderOptions(providers: VaultProviders | null): ProviderOption[] {
   return Object.keys(providers ?? {}).map((id) => ({
     id: id as AIProviderId,
-    name: AI_PROVIDERS.find((p) => p.id === id)?.name ?? id,
+    name: getProviderDefinition(id as AIProviderId)?.name ?? id,
   }));
 }
 
@@ -187,7 +195,7 @@ export function isDodiSelectable(
 }
 
 function supports(id: AIProviderId, capability: ModelCapability): boolean {
-  const def = AI_PROVIDERS.find((d) => d.id === id);
+  const def = getProviderDefinition(id);
   if (capability === "voice") return Boolean(def?.supportsVoice);
   if (capability === "thinking") return Boolean(def?.supportsThinking);
   if (capability === "agentic") return Boolean(def?.supportsAgentic);
@@ -217,20 +225,22 @@ export function modelOptionsFor(
   capability: ModelCapability,
 ): { id: string; name: string }[] {
   if (!provider) return [];
-  const def = AI_PROVIDERS.find((p) => p.id === provider);
-  return def?.models.filter((m) => m.capabilities.includes(capability)) ?? [];
+  return getProviderDefinition(provider)?.models.filter((m) => m.capabilities.includes(capability)) ?? [];
 }
 
-/** Model when the provider changes: "default" for dodi, else the first matching model. */
+/**
+ * Model when the provider changes: "default" for dodi, else the registry's
+ * seed for the capability (its `defaultModels` entry or first matching
+ * model), else the provider's first model.
+ */
 export function defaultModelFor(provider: AIProviderId, capability: ModelCapability): string {
   if (provider === "dodi") return DODI_DEFAULT_MODEL;
-  const def = AI_PROVIDERS.find((p) => p.id === provider);
-  return (def?.models.find((m) => m.capabilities.includes(capability)) ?? def?.models[0])?.id ?? "";
+  return registryDefaultModel(provider, capability) || (getProviderDefinition(provider)?.models[0]?.id ?? "");
 }
 
 /** The draft patch for picking a voice provider: its default model and first voice. */
 export function voiceProviderPatch(provider: AIProviderId): Partial<DraftModelConfig> {
-  const def = AI_PROVIDERS.find((p) => p.id === provider);
+  const def = getProviderDefinition(provider);
   return {
     voiceProvider: provider,
     voiceModel: defaultModelFor(provider, "voice"),
@@ -240,7 +250,8 @@ export function voiceProviderPatch(provider: AIProviderId): Partial<DraftModelCo
 
 /** A provider's voices; null for no / an unknown provider (no voice pickers then). */
 export function voiceOptionsFor(provider: AIProviderId | ""): { id: string; name: string }[] | null {
-  return AI_PROVIDERS.find((p) => p.id === provider)?.voices ?? null;
+  if (!provider) return null;
+  return getProviderDefinition(provider)?.voices ?? null;
 }
 
 /** The three non-voice categories: draft fields and the capability they filter on. */

@@ -20,7 +20,12 @@ import { ByokKeysPanel } from "@/components/settings/byok-keys-panel";
 import { CapabilityModelConfig } from "@/components/settings/capability-model-config";
 import { DodiAIPanel } from "@/components/settings/dodi-ai-panel";
 import { Badge, Icon, TabsLabel, TabsList, TabsTrigger, Text } from "@/components/ui";
-import { clientState, useDodiAIKeyStore, useProvidersStore } from "@/lib/client-state";
+import {
+  clientState,
+  useDodiAIKeyStore,
+  useModelCatalogStore,
+  useProvidersStore,
+} from "@/lib/client-state";
 import { useRefreshOnPull } from "@/lib/refresh-scope";
 
 type Tab = "dodi-ai" | "byok";
@@ -42,10 +47,16 @@ export default function AiProvidersSettingsScreen() {
   const [isSaved, setIsSaved] = useState(false);
   const [tab, setTab] = useState<Tab>("dodi-ai");
   const isDodiConfigured = clientState.dodiAI.isConfigured();
+  // Re-render the pickers when the server catalog changes the model lists.
+  useModelCatalogStore((s) => s.revision);
 
   useEffect(() => {
     let isCurrent = true;
-    void loadModelConfigDraft({ api, providers: clientState.providers }).then((draft) => {
+    void loadModelConfigDraft({
+      api,
+      providers: clientState.providers,
+      modelCatalog: clientState.modelCatalog,
+    }).then((draft) => {
       if (!isCurrent) return;
       if (draft) setConfig(draft);
       setIsLoading(false);

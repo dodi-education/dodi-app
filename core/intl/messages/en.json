@@ -85,7 +85,8 @@
     "updatePasswordFailed": "We couldn't update your password. Please try again.",
     "termsConsent": "I am a parent or legal guardian, at least 18 years old, and I accept the <terms>Terms of service</terms>. I have read the <privacy>Privacy policy</privacy>.",
     "termsRequired": "Please confirm that you are a parent or guardian and accept the terms of service.",
-    "accountDeleted": "Your profile has been deleted."
+    "accountDeleted": "Your profile has been deleted.",
+    "inviteCodeLocked": "Your invite code is filled in from the link."
   },
   "vault": {
     "saveKeyTitle": "Save your account key",
@@ -312,7 +313,7 @@
     "managedResetRecommended": "Reset to dodi's recommended",
     "managedBalanceAsOf": "Balance {amount} · as of {date}",
     "managedNeedsCredits": "Your dodi AI credit balance is empty.",
-    "managedNeedsCreditsHint": "Add credits to start using dodi AI. Top-ups are coming soon — until then, please use your own keys.",
+    "managedNeedsCreditsHint": "For now, dodi AI credit comes only with an invite. Meanwhile, please use your own keys.",
     "managedEnableFailed": "Could not turn on dodi AI. Please try again.",
     "managedUnavailable": "dodi AI is not available right now. Please try again later.",
     "managedProviderOption": "dodi AI (recommended)",
@@ -365,6 +366,14 @@
     "leaveAccountRowMeta": "You lose access to this account and its kids. Your profile stays. You can only come back with a new invitation.",
     "leaveAccountButton": "Leave account",
     "leaveAccountLeaving": "Leaving…"
+  },
+  "dodiAIOffer": {
+    "title": "You have {amount} of dodi AI credit",
+    "description": "Your invite came with dodi AI credit. Turn on dodi AI and your kids can start right away, no API keys needed. The best model is picked for every task, and you can change everything later in Settings.",
+    "enable": "Turn on dodi AI",
+    "enabling": "Setting up…",
+    "later": "Not now",
+    "enabled": "All set: dodi AI is on. Have fun!"
   },
   "parentPin": {
     "settingsTitle": "Parent PIN",
