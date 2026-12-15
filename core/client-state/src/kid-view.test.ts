@@ -12,6 +12,7 @@ import {
   enterKidView,
   isCompanionInError,
   isHearingToggleShown,
+  loadHasVoice,
   kidPickAction,
   onKidViewMount,
   parseAvatarPin,
@@ -24,6 +25,16 @@ import {
 import type { ActiveKidPersistence, PlatformApi } from "./platform";
 import type { ProvidersStore } from "./providers-store";
 import type { VaultState, VaultStore } from "./vault-store";
+
+/** A platform api answering GET /api/ai/config with `config` (null ⇒ none saved). */
+function configApi(config: Record<string, unknown> | null): Pick<PlatformApi, "request"> {
+  return {
+    request: vi.fn(async (path: string) => {
+      if (path !== "/api/ai/config") return new Response("not found", { status: 404 });
+      return new Response(JSON.stringify(config), { status: 200 });
+    }),
+  } as unknown as Pick<PlatformApi, "request">;
+}
 
 function kid(id: string, extra: Partial<Kid> = {}): Kid {
   return { id, avatar_pin: null, language: "en", avatar_config: null, ...extra } as Kid;
@@ -222,11 +233,16 @@ describe("createCardRefreshScheduler", () => {
 describe("refreshKidHome (pull to refresh)", () => {
   type Companion = { state: "disconnected" | "active" | "sleep"; error: string | null; fatalError: boolean };
 
-  function setup(opts: { providers: () => Promise<Record<string, unknown>>; companion: Companion }) {
+  function setup(opts: {
+    providers: () => Promise<Record<string, unknown>>;
+    companion: Companion;
+    config?: Record<string, unknown> | null;
+  }) {
     const load = vi.fn(opts.providers);
     const connect = vi.fn(async () => {});
     const deps = {
       providers: createStore(() => ({ load })) as unknown as ProvidersStore,
+      api: configApi(opts.config ?? null),
       companion: { getState: () => ({ ...opts.companion, connect }) },
     };
     return { deps, load, connect };
@@ -269,6 +285,16 @@ describe("refreshKidHome (pull to refresh)", () => {
     }
   });
 
+  it("counts voice on dodi AI as a voice, without an own key", async () => {
+    const { deps, connect } = setup({
+      providers: async () => ({}),
+      config: { voiceProvider: "dodi", voiceModel: "default" },
+      companion: { state: "disconnected", error: "boom", fatalError: true },
+    });
+    await expect(refreshKidHome(deps, "k1")).resolves.toBe(true);
+    expect(connect).toHaveBeenCalledWith("k1");
+  });
+
   it("resolves null (keep what's shown) when the keys can't be loaded, and never throws", async () => {
     const { deps, connect } = setup({
       providers: async () => {
@@ -285,6 +311,31 @@ describe("refreshKidHome (pull to refresh)", () => {
     expect(isCompanionInError({ state: "disconnected", error: null, fatalError: true })).toBe(true);
     expect(isCompanionInError({ state: "disconnected", error: null, fatalError: false })).toBe(false);
     expect(isCompanionInError({ state: "active", error: "micPermissionNeeded", fatalError: false })).toBe(false);
+  });
+});
+
+describe("loadHasVoice (kid home: does dodi have a voice?)", () => {
+  function providers(value: Record<string, unknown>): ProvidersStore {
+    return createStore(() => ({ load: async () => value })) as unknown as ProvidersStore;
+  }
+
+  it("is true with an own key in the vault", async () => {
+    await expect(
+      loadHasVoice({ providers: providers({ xai: { apiKey: "k" } }), api: configApi(null) }),
+    ).resolves.toBe(true);
+  });
+
+  it("is true when voice runs on dodi AI, even without an own key", async () => {
+    await expect(
+      loadHasVoice({ providers: providers({}), api: configApi({ voiceProvider: "dodi" }) }),
+    ).resolves.toBe(true);
+  });
+
+  it("is false with no own key and voice not on dodi AI (or no config at all)", async () => {
+    await expect(
+      loadHasVoice({ providers: providers({}), api: configApi({ thinkingProvider: "dodi" }) }),
+    ).resolves.toBe(false);
+    await expect(loadHasVoice({ providers: providers({}), api: configApi(null) })).resolves.toBe(false);
   });
 });
 

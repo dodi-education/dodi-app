@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { loadHasVoice } from "@dodi/client-state/kid-view";
 import { kidHomeEmpty } from "@dodi/ui-recipes";
 
 import { DodiFullHome } from "@/components/dodi/dodi-full-home";
 import { useActiveKid } from "@/hooks/use-active-kid";
+import { dodi } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useProvidersStore } from "@/stores/providers-store";
+import { clientState } from "@/lib/client-state";
 import { useVaultStore } from "@/stores/vault-store";
 
 export default function KidHomePage() {
@@ -19,16 +21,15 @@ export default function KidHomePage() {
   const session = useVaultStore((s) => s.session);
 
   useEffect(() => {
-    // Providers are E2EE — only readable once the vault session exists (the kid
+    // Own keys are E2EE: only readable once the vault session exists (the kid
     // layout silently unlocks on load). Re-run when the vault unlocks so we
-    // don't get stuck reporting "no provider" before the key is ready.
+    // don't get stuck reporting "no voice" before the key is ready. Voice on
+    // dodi AI counts too: it needs no own key.
     if (!session) return;
     let cancelled = false;
-    useProvidersStore
-      .getState()
-      .load()
-      .then((providers) => {
-        if (!cancelled) setHasProvider(Object.keys(providers).length > 0);
+    loadHasVoice({ providers: clientState.providers, api: dodi })
+      .then((hasVoice) => {
+        if (!cancelled) setHasProvider(hasVoice);
       })
       .catch(() => {
         if (!cancelled) setHasProvider(false);

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTranslations } from "use-intl";
-import { refreshKidHome } from "@dodi/client-state/kid-view";
+import { loadHasVoice, refreshKidHome } from "@dodi/client-state/kid-view";
 import { kidHomeEmpty } from "@dodi/ui-recipes";
 
+import { api } from "@/adapters/platform";
 import { DodiFullHome } from "@/components/dodi/dodi-full-home";
 import { kidShadowStyle } from "@/components/kid/kid-shadow";
 import { KidText } from "@/components/kid/kid-text";
-import { clientState, useProvidersStore, useVaultStore } from "@/lib/client-state";
+import { clientState, useVaultStore } from "@/lib/client-state";
 import { cn } from "@/lib/cn";
 import { companionSession } from "@/lib/companion-session";
 import { useRefreshOnPull } from "@/lib/refresh-scope";
@@ -21,14 +22,13 @@ export default function KidHomeScreen() {
   const session = useVaultStore((s) => s.session);
 
   useEffect(() => {
-    // Providers are E2EE: only readable once the vault session exists.
+    // Own keys are E2EE: only readable once the vault session exists. Voice on
+    // dodi AI counts too: it needs no own key.
     if (!session) return;
     let isCancelled = false;
-    useProvidersStore
-      .getState()
-      .load()
-      .then((providers) => {
-        if (!isCancelled) setHasProvider(Object.keys(providers).length > 0);
+    loadHasVoice({ providers: clientState.providers, api })
+      .then((hasVoice) => {
+        if (!isCancelled) setHasProvider(hasVoice);
       })
       .catch(() => {
         if (!isCancelled) setHasProvider(false);
@@ -45,7 +45,7 @@ export default function KidHomeScreen() {
     activeKidId && !needsPin
       ? async () => {
           const next = await refreshKidHome(
-            { providers: clientState.providers, companion: companionSession.store },
+            { providers: clientState.providers, api, companion: companionSession.store },
             activeKidId,
           );
           if (next !== null) setHasProvider(next);

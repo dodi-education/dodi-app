@@ -16,6 +16,7 @@ import type { ActiveKidStore } from "./active-kid-store";
 import { computeNeedsPin, pickActiveKidId } from "./active-kid-store";
 import { type AvatarConfig, PIN_LENGTH, readAvatarConfig } from "./avatars";
 import type { CompanionSessionState } from "./companion-session";
+import { loadModelConfig } from "./dashboard";
 import type { KidStore } from "./kid-store";
 import type { ActiveKidPersistence, ParentLock, PlatformApi } from "./platform";
 import type { ProvidersStore } from "./providers-store";
@@ -209,9 +210,27 @@ export interface CompanionRetryTarget {
   getState(): Pick<CompanionSessionState, "state" | "error" | "fatalError" | "connect">;
 }
 
-export interface KidHomeRefreshDeps {
+export interface KidVoiceDeps {
   providers: ProvidersStore;
+  api: Pick<PlatformApi, "request">;
+}
+
+export interface KidHomeRefreshDeps extends KidVoiceDeps {
   companion: CompanionRetryTarget;
+}
+
+/**
+ * Whether dodi has a voice on the kid home: an own key in the (E2EE) vault,
+ * or voice running on dodi AI, which needs no key in the vault. Throws when
+ * the keys can't be loaded (offline, vault locked); a failed config fetch
+ * counts as "not on dodi AI".
+ */
+export async function loadHasVoice(deps: KidVoiceDeps, opts: { force?: boolean } = {}): Promise<boolean> {
+  const [providers, config] = await Promise.all([
+    deps.providers.getState().load(opts.force ?? false),
+    loadModelConfig(deps.api),
+  ]);
+  return Object.keys(providers).length > 0 || config?.voiceProvider === "dodi";
 }
 
 /** dodi is disconnected after an error: the home shows "Try again". */
@@ -227,13 +246,13 @@ export function isCompanionInError(
  * does (`connect`, which also clears a fatal error). Not awaited: the voice
  * bring-up has its own "connecting" state, the spinner shouldn't wait for it.
  *
- * Resolves whether a provider is set up, or null when the keys could not be
+ * Resolves whether dodi has a voice (`loadHasVoice`), or null when the keys could not be
  * loaded (offline, vault locked): the home then keeps what it shows.
  */
 export async function refreshKidHome(deps: KidHomeRefreshDeps, kidId: string): Promise<boolean | null> {
   let hasProvider: boolean;
   try {
-    hasProvider = Object.keys(await deps.providers.getState().load(true)).length > 0;
+    hasProvider = await loadHasVoice(deps, { force: true });
   } catch {
     return null;
   }
