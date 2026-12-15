@@ -109,6 +109,10 @@ const config: ExpoConfig = {
       },
     ],
     "./plugins/with-android-signing",
+    // The UIKit scene life cycle: an app built with Xcode 27 (eas.json `ios.image`, required by
+    // App Store Connect from April 2027) launches on iOS 27 only with it. Expo SDK 58 has it
+    // built in: remove this entry with that upgrade.
+    ["expo-build-properties", { ios: { enableSceneSupport: true } }],
     [
       "expo-splash-screen",
       { backgroundColor: "#F5F8FB", image: "./assets/images/splash.png", imageWidth: 160 },

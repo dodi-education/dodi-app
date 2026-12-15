@@ -4,6 +4,7 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "env": { "APP_VARIANT": "development" }
     },
     "development-simulator": {
@@ -17,10 +18,11 @@
     },
     "preview": {
       "distribution": "internal",
-      "ios": { "simulator": false }
+      "ios": { "simulator": false, "image": "macos-tahoe-26.6-xcode-27.2" }
     },
     "production": {
       "autoIncrement": true,
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://platform.dodi.app",
         "EXPO_PUBLIC_DODI_AI_URL": "https://ai.dodi.app",
