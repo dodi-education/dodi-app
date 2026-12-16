@@ -237,6 +237,38 @@ export function formatDateField(iso: string | null | undefined, mask: DateFieldM
 }
 
 /**
+ * Insert the mask's separators while a date is typed, so a digits-only keypad
+ * is enough. Only appended text is reformatted: deletions, edits in the middle
+ * and pasted dates that bring their own separators are returned unchanged.
+ */
+export function maskDateFieldInput(previous: string, next: string, mask: DateFieldMask): string {
+  if (next.length <= previous.length || !next.startsWith(previous)) return next;
+  const appended = next.slice(previous.length);
+  if (appended.length > 1 && /\D/.test(appended)) return next;
+
+  const sizes = mask.order.map((part) => (part === "year" ? 4 : 2));
+  const last = sizes.length - 1;
+  // Text in another order (a pasted ISO date) would regroup into a wrong date.
+  if (previous.match(/\d+/g)?.some((group, i) => group.length > (sizes[i] ?? 0))) return next;
+
+  const groups = [""];
+  for (const char of next) {
+    const current = groups.length - 1;
+    if (/\d/.test(char)) {
+      if (groups[current].length < sizes[current]) groups[current] += char;
+    } else if (groups[current] === "" || current === last) {
+      continue; // stray separator
+    } else {
+      groups.push("");
+      continue;
+    }
+    // A full group closes itself; the empty next one yields the trailing separator.
+    if (current < last && groups[current].length === sizes[current]) groups.push("");
+  }
+  return groups.join(mask.separator);
+}
+
+/**
  * Parse a typed date into a canonical `YYYY-MM-DD` using `mask`'s field order.
  * Separator-agnostic (any non-digit runs delimit the three groups). Returns
  * `null` unless the input is a complete, real calendar date with a 4-digit year.

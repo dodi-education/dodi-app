@@ -8,7 +8,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useTranslations } from "use-intl";
-import { dateFieldMask, dateFieldPlaceholder, formatDateField, parseDateField } from "@dodi/intl/format";
+import {
+  dateFieldMask,
+  dateFieldPlaceholder,
+  formatDateField,
+  maskDateFieldInput,
+  parseDateField,
+} from "@dodi/intl/format";
 
 import { NativeDatePicker } from "@/adapters/date-picker";
 import { Icon, Input } from "@/components/ui";
@@ -75,8 +81,9 @@ export function DateField({ value, onChange, accessibilityLabel, className, min,
         className="pr-10"
         onFocus={() => setIsFocused(true)}
         onChangeText={(next) => {
-          setText(next);
-          commit(next, false); // keep the canonical value live
+          const masked = maskDateFieldInput(text, next, mask);
+          setText(masked);
+          commit(masked, false); // keep the canonical value live
         }}
         onBlur={() => {
           setIsFocused(false);

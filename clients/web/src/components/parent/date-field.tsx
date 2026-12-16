@@ -22,6 +22,7 @@ import {
   dateFieldMask,
   dateFieldPlaceholder,
   formatDateField,
+  maskDateFieldInput,
   parseDateField,
 } from "@dodi/intl";
 
@@ -112,8 +113,9 @@ export function DateField({
         className="pr-10"
         onFocus={() => setFocused(true)}
         onChange={(e) => {
-          setText(e.target.value);
-          commit(e.target.value, false); // keep canonical live (Enter-to-submit)
+          const masked = maskDateFieldInput(text, e.target.value, mask);
+          setText(masked);
+          commit(masked, false); // keep canonical live (Enter-to-submit)
         }}
         onBlur={() => {
           setFocused(false);

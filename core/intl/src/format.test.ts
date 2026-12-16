@@ -10,6 +10,7 @@ import {
   formatElapsed,
   formatMessageTime,
   formatTime,
+  maskDateFieldInput,
   parseDateField,
 } from "./format";
 import type { DateFormatPref } from "./prefs";
@@ -265,6 +266,63 @@ describe("formatDateField / parseDateField (round-trip)", () => {
     expect(parseDateField("32.06.2018", de)).toBeNull(); // no day 32
     expect(parseDateField("31.02.2018", de)).toBeNull(); // Feb 31 overflow
     expect(parseDateField("", de)).toBeNull();
+  });
+});
+
+describe("maskDateFieldInput (typing on a digits-only keypad)", () => {
+  /** Feeds keys one by one, the way a controlled input reports them. */
+  const type = (keys: string, mask: ReturnType<typeof dateFieldMask>, start = ""): string =>
+    [...keys].reduce((text, key) => maskDateFieldInput(text, text + key, mask), start);
+
+  const dmySlash = dateFieldMask("en", "dmy_slash");
+
+  it.each([
+    ["dmy_slash", "03062018", "03/06/2018"],
+    ["mdy_slash", "06032018", "06/03/2018"],
+    ["dmy_dot", "03062018", "03.06.2018"],
+    ["ymd_dash", "20180603", "2018-06-03"],
+  ] as const)("%s: digits alone give a complete date", (style, keys, shown) => {
+    const mask = dateFieldMask("en", style);
+    expect(type(keys, mask)).toBe(shown);
+    expect(parseDateField(type(keys, mask), mask)).toBe("2018-06-03");
+  });
+
+  it("adds the separator as soon as a group is full", () => {
+    expect(type("0", dmySlash)).toBe("0");
+    expect(type("03", dmySlash)).toBe("03/");
+    expect(type("0306", dmySlash)).toBe("03/06/");
+  });
+
+  it("accepts typed separators without doubling them, in any style", () => {
+    expect(type("03/06/2018", dmySlash)).toBe("03/06/2018");
+    expect(type("3/6/2018", dmySlash)).toBe("3/6/2018");
+    expect(type("3.6.2018", dmySlash)).toBe("3/6/2018");
+  });
+
+  it("ignores stray characters and digits past the year", () => {
+    expect(type("/", dmySlash)).toBe("");
+    expect(type("a", dmySlash)).toBe("");
+    expect(type("030620189", dmySlash)).toBe("03/06/2018");
+  });
+
+  it("lets the user delete through a separator and carry on", () => {
+    expect(maskDateFieldInput("03/", "03", dmySlash)).toBe("03");
+    expect(maskDateFieldInput("03", "0", dmySlash)).toBe("0");
+    expect(type("6", dmySlash, "03")).toBe("03/6");
+  });
+
+  it("leaves edits in the middle of the text alone", () => {
+    expect(maskDateFieldInput("03/0/2018", "03/07/2018", dmySlash)).toBe("03/07/2018");
+    expect(maskDateFieldInput("03/06/2018", "0/06/2018", dmySlash)).toBe("0/06/2018");
+  });
+
+  it("formats pasted digits but never regroups a pasted, separated date", () => {
+    expect(maskDateFieldInput("", "03062018", dmySlash)).toBe("03/06/2018");
+    expect(maskDateFieldInput("", "03.06.2018", dmySlash)).toBe("03.06.2018");
+    // Regrouping would turn this into 20/12/0624, a "valid" date in the year 624.
+    expect(maskDateFieldInput("", "2012-06-24", dmySlash)).toBe("2012-06-24");
+    // Nor on the next keystroke.
+    expect(maskDateFieldInput("2012-06-24", "2012-06-241", dmySlash)).toBe("2012-06-241");
   });
 });
 
