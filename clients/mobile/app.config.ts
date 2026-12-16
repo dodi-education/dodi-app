@@ -28,7 +28,7 @@ const config: ExpoConfig = {
   slug: "dodi",
   owner: "birkeal",
   scheme: IS_DEV_VARIANT ? "dodi-dev" : "dodi",
-  version: "0.2.0",
+  version: "0.3.0",
   orientation: "default",
   icon: `./assets/images/icon${ICON_SUFFIX}.png`,
   userInterfaceStyle: "light",
