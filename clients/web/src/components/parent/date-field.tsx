@@ -131,7 +131,12 @@ export function DateField({
         <Icon name="calendar" size={18} />
       </button>
       {/* Hidden native input: the calendar source. Laid out (not display:none) so
-          showPicker() can anchor to it. */}
+          showPicker() can anchor to it. On iOS/iPadOS (every browser there is
+          WebKit) showPicker() silently does nothing for dates
+          (webkit.org/b/261703) and only a real tap on the input opens the
+          calendar, so there it covers the button and takes the tap itself.
+          -webkit-touch-callout exists only in iOS WebKit; 16px text avoids
+          the zoom on focus. */}
       <input
         ref={nativeRef}
         type="date"
@@ -144,7 +149,7 @@ export function DateField({
           setInvalid(false);
           onChange(e.target.value);
         }}
-        className="pointer-events-none absolute inset-y-0 right-0 w-px opacity-0"
+        className="pointer-events-none absolute inset-y-0 right-0 w-px opacity-0 supports-[-webkit-touch-callout:none]:pointer-events-auto supports-[-webkit-touch-callout:none]:h-full supports-[-webkit-touch-callout:none]:w-10 supports-[-webkit-touch-callout:none]:min-w-0 supports-[-webkit-touch-callout:none]:appearance-none supports-[-webkit-touch-callout:none]:text-[16px]"
       />
     </div>
   );
