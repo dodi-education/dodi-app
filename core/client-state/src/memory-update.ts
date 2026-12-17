@@ -1,9 +1,14 @@
 /**
  * Device-side memory analysis (E2EE). Lists open day transcripts, decrypts
  * each day's content_enc mirror (ONE blob per day, no per-entry fetching),
- * runs the thinking provider on the device, then batch-writes
- * creates/reinforces/discards + an encrypted dossier via
+ * runs the thinking provider on the device, then writes
+ * creates/reinforces/discards + an encrypted dossier in one piece via
  * POST /api/kids/[id]/memory-sync. The server never sees plaintext content.
+ *
+ * Other devices may process the same kid. The write names the dossier version
+ * and the days' versions it read: a dossier that moved on refuses the whole
+ * write (the pass starts over once, from the new one), and a day that grew
+ * stays open for the next pass.
  *
  * Greeting-only days (no kid entries) are marked processed without a model
  * call. Resolves true only when the sync succeeds (or there was nothing to do)
@@ -51,6 +56,7 @@ export interface MemoryUpdateDeps {
   /** Drop the kid cache after the dossier write (big entity refetches). */
   invalidateKids(): void;
   reportUsage: Telemetry["reportUsage"];
+  randomUUID(): string;
 }
 
 export interface MemoryUpdateOptions {
@@ -62,14 +68,21 @@ export interface MemoryUpdateOptions {
 export type MemoryUpdater = (kidId: string, opts?: MemoryUpdateOptions) => Promise<boolean>;
 
 export function createMemoryUpdater(deps: MemoryUpdateDeps): MemoryUpdater {
-  return (kidId, opts = {}) => runMemoryUpdate(deps, kidId, opts);
+  return async (kidId, opts = {}) => {
+    const first = await runMemoryUpdate(deps, kidId, opts);
+    if (first !== "conflict") return first;
+    // Someone else changed the dossier: read it afresh and try once more.
+    deps.invalidateKids();
+    return (await runMemoryUpdate(deps, kidId, opts)) === true;
+  };
 }
 
+/** "conflict": the dossier changed since this pass read it; nothing was written. */
 async function runMemoryUpdate(
   deps: MemoryUpdateDeps,
   kidId: string,
   opts: MemoryUpdateOptions,
-): Promise<boolean> {
+): Promise<boolean | "conflict"> {
   const { api, sources, reportUsage } = deps;
   try {
     const kid = await sources.loadKid(kidId);
@@ -93,7 +106,7 @@ async function runMemoryUpdate(
     // One decrypt per day. An undecryptable/malformed mirror skips its day
     // (left open for a later retry) without blocking the others.
     const substantive: ProcessableDay[] = [];
-    const trivialIds: string[] = [];
+    const trivial: Transcript[] = [];
     for (const t of candidates) {
       const entries = decryptTranscriptMirror(session, t.content_enc);
       if (!entries || entries.length === 0) continue;
@@ -101,16 +114,16 @@ async function runMemoryUpdate(
         substantive.push({ transcript: t, entries });
       } else {
         // Greeting-only day — close it without spending a model call.
-        trivialIds.push(t.id);
+        trivial.push(t);
       }
     }
 
     if (substantive.length === 0) {
-      if (trivialIds.length === 0) return true; // nothing to process
+      if (trivial.length === 0) return true; // nothing to process
       const res = await api.request(`/api/kids/${kidId}/memory-sync`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markProcessedTranscriptIds: trivialIds }),
+        body: JSON.stringify({ processedTranscripts: trivial.map(readVersion) }),
       });
       return res.ok;
     }
@@ -227,16 +240,29 @@ async function runMemoryUpdate(
         activeIds.has(d.memoryId) && knownEntryIds.has(d.transcriptEntryId),
     );
 
-    let dossier = clampMemoryDossier(ops.dossier || kid.memory || "");
+    // Ids are drawn here, so the dossier can cite the new memories' sources in
+    // the same write.
+    const newMemories = creates.map((c) => ({
+      content: c.content,
+      category: c.category,
+      id: deps.randomUUID(),
+      sources: c.transcriptEntryIds.map((entryId) => ({
+        id: deps.randomUUID(),
+        transcript_entry_id: entryId,
+        relation: "supports" as const,
+      })),
+    }));
+    const dossier = clampMemoryDossier(
+      applyDossierCitations(
+        clampMemoryDossier(ops.dossier || kid.memory || ""),
+        newMemories.map((m) => ({ content: m.content, sourceIds: m.sources.map((s) => s.id) })),
+      ),
+    );
 
     const syncBody = {
-      creates: creates.map((c) => ({
-        content_enc: encryptContent(session, c.content),
-        category: c.category,
-        sources: c.transcriptEntryIds.map((id) => ({
-          transcript_entry_id: id,
-          relation: "supports" as const,
-        })),
+      creates: newMemories.map(({ content, ...m }) => ({
+        ...m,
+        content_enc: encryptContent(session, content),
       })),
       reinforces: reinforces.map((r) => ({
         memoryId: r.memoryId,
@@ -249,49 +275,27 @@ async function runMemoryUpdate(
         memoryId: d.memoryId,
         transcriptEntryId: d.transcriptEntryId,
       })),
-      markProcessedTranscriptIds: [
-        ...substantive.map((d) => d.transcript.id),
-        ...trivialIds,
-      ],
+      processedTranscripts: [...substantive.map((d) => d.transcript), ...trivial].map(readVersion),
+      expectedMemoryVersion: kid.memory_version,
+      memoryDossierEnc: encryptKidFields(session, { memory: dossier }).memory,
     };
 
-    // First pass without dossier so we get new source ids for citations
     const syncRes = await api.request(`/api/kids/${kidId}/memory-sync`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(syncBody),
     });
+    if (syncRes.status === 409) return "conflict";
     if (!syncRes.ok) return false;
-
-    const syncJson = (await syncRes.json()) as {
-      created: Array<{
-        id: string;
-        content_enc: string;
-        sources: Array<{ id: string; relation: string }>;
-      }>;
-    };
-
-    const citationHints = (syncJson.created ?? []).map((m) => {
-      const content = decryptContent(session, m.content_enc);
-      const sourceIds = (m.sources ?? [])
-        .filter((s) => s.relation === "supports")
-        .map((s) => s.id);
-      return { content, sourceIds };
-    });
-    dossier = applyDossierCitations(dossier, citationHints);
-    dossier = clampMemoryDossier(dossier);
-
-    const enc = encryptKidFields(session, { memory: dossier });
-    const patchRes = await api.request(`/api/kids/${kidId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ memory: enc.memory }),
-    });
-    if (!patchRes.ok) return false;
 
     deps.invalidateKids();
     return true;
   } catch {
     return false;
   }
+}
+
+/** The day as this pass read it: it is only closed if it has not grown since. */
+function readVersion(t: Transcript): { id: string; version: number } {
+  return { id: t.id, version: t.version };
 }

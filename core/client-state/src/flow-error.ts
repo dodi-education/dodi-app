@@ -4,7 +4,7 @@
  * text when it sent one ("" otherwise), which the web shows in place of its
  * generic "failed to …" string.
  */
-export type FlowFailure = "vault_locked" | "too_long" | "request_failed";
+export type FlowFailure = "vault_locked" | "too_long" | "request_failed" | "memory_changed";
 
 export class FlowError extends Error {
   constructor(
@@ -39,16 +39,17 @@ export function jsonInit(method: "POST" | "PATCH", body: unknown): RequestInit {
 
 /**
  * The copy for a failed flow: the server's text when it sent one, the
- * vault-locked text, else the caller's generic fallback.
+ * vault-locked or memory-changed text, else the caller's generic fallback.
  */
 export function flowErrorText(
   error: unknown,
   fallback: string,
-  copy: { vaultLocked?: string; tooLong?: string } = {},
+  copy: { vaultLocked?: string; tooLong?: string; memoryChanged?: string } = {},
 ): string {
   if (error instanceof FlowError) {
     if (error.reason === "vault_locked") return copy.vaultLocked ?? VAULT_LOCKED_MESSAGE;
     if (error.reason === "too_long" && copy.tooLong) return copy.tooLong;
+    if (error.reason === "memory_changed" && copy.memoryChanged) return copy.memoryChanged;
     return error.message || fallback;
   }
   return fallback;

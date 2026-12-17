@@ -26,6 +26,7 @@ function baseKid(overrides: Partial<Kid>): Kid {
     companions: [],
     can_change_companion_avatar: false,
     memory: null,
+    memory_version: 1,
     parent_notes: null,
     language: "en",
     date_preferences: null,

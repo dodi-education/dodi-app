@@ -9,7 +9,7 @@ import {
   claimClient,
   createAccessKeyClient,
   createPendingClient,
-  getActiveAgentClient,
+  getActiveDeviceClient,
   getAgentProviderKeys,
   getActivePairedClient,
   listAuthorizedClients,
@@ -112,7 +112,7 @@ describe("paired clients (robot, agent)", () => {
       "2026-10-16T10:00:00.000Z",
     );
     expect(
-      (await getActiveAgentClient(t.serviceDb, accountId, deviceId, now))
+      (await getActiveDeviceClient(t.serviceDb, accountId, deviceId, "agent", now))
         ?.scopes,
     ).toEqual(["games"]);
   });
@@ -151,7 +151,7 @@ describe("paired clients (robot, agent)", () => {
     );
     const later = new Date("2026-10-17T10:00:00Z");
     expect(
-      await getActiveAgentClient(t.serviceDb, accountId, deviceId, later),
+      await getActiveDeviceClient(t.serviceDb, accountId, deviceId, "agent", later),
     ).toBeNull();
     expect(
       await getActivePairedClient(t.serviceDb, deviceId, later),
@@ -174,7 +174,7 @@ describe("paired clients (robot, agent)", () => {
       deviceId,
     );
     expect(
-      await getActiveAgentClient(t.serviceDb, accountId, deviceId),
+      await getActiveDeviceClient(t.serviceDb, accountId, deviceId, "agent"),
     ).toBeNull();
   });
 
@@ -203,10 +203,11 @@ describe("paired clients (robot, agent)", () => {
       "2026-11-08T10:00:00.000Z",
     );
     expect(
-      await getActiveAgentClient(
+      await getActiveDeviceClient(
         t.serviceDb,
         accountId,
         "abcdef0123456789abcdef01",
+        "agent",
         now,
       ),
     ).not.toBeNull();
@@ -288,6 +289,16 @@ describe("paired clients (robot, agent)", () => {
     expect(claimed.scopes).toEqual([]);
     await activateClient(t.scopedDb(accountId), accountId, claimed.id);
     expect(await getActivePairedClient(t.serviceDb, "robot-1")).not.toBeNull();
+
+    // A robot's bearer is checked against this row: not as an agent, not for
+    // another family, and not once it was removed.
+    const active = (kind: "robot" | "agent", account = accountId) =>
+      getActiveDeviceClient(t.serviceDb, account, "robot-1", kind);
+    expect(await active("robot")).not.toBeNull();
+    expect(await active("agent")).toBeNull();
+    expect(await active("robot", "00000000-0000-4000-8000-000000000000")).toBeNull();
+    await revokeClient(t.scopedDb(accountId), t.serviceDb, accountId, claimed.id);
+    expect(await active("robot")).toBeNull();
 
     await registerOwnClient(t.scopedDb(accountId), accountId, {
       deviceId: "browser-x",

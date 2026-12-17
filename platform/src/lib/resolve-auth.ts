@@ -4,7 +4,7 @@ import { normalizeAgentScopes, type AgentScope } from "@dodi/protocol/agent-scop
 import type { AccountMemberRole } from "@dodi/types/database";
 
 import { resolveActiveMembership } from "@/services/account-members";
-import { getActiveAgentClient } from "@/services/authorized-clients";
+import { getActiveDeviceClient } from "@/services/authorized-clients";
 
 import { auth } from "./auth";
 import { scopedDb, serviceDb, type Db } from "./db";
@@ -16,10 +16,8 @@ export interface AuthContext {
   /** The family the request acts as. */
   accountId: string;
   /**
-   * Database handle for this request:
-   *  - user path: RLS-enforced, stamped with the account (see lib/db.ts)
-   *  - device path: the BYPASSRLS service handle; callers scope every query
-   *    to `accountId` themselves
+   * Database handle for this request: RLS-enforced and stamped with the
+   * account for everyone (see lib/db.ts), people and devices alike.
    */
   db: Db;
   via: AuthVia;
@@ -64,21 +62,21 @@ export interface AuthOptions {
 /** Thrown when a request can't be authenticated; carries the HTTP status. */
 export class AuthError extends Error {
   readonly status: number = 401;
-  constructor(message = "Unauthorized") {
+  /** Machine-readable reason clients branch on (e.g. DEVICE_UNPAIRED). */
+  readonly code: string | undefined;
+  constructor(message = "Unauthorized", code?: string) {
     super(message);
     this.name = "AuthError";
+    this.code = code;
   }
 }
 
 /** Authenticated, but this caller may not use the route (an agent outside its scopes). */
 export class ForbiddenError extends AuthError {
   override readonly status = 403;
-  /** Machine-readable reason clients branch on (e.g. NO_FAMILY). */
-  readonly code: string | undefined;
   constructor(message = "Forbidden", code?: string) {
-    super(message);
+    super(message, code);
     this.name = "ForbiddenError";
-    this.code = code;
   }
 }
 
@@ -94,8 +92,8 @@ function readBearer(request: Request): string | null {
  *    in auth_sessions, then the family the session acts as (account_members,
  *    re-checked on every request); queries run as that family and login (RLS
  *    enforced).
- *  - robot             → platform-signed device token; queries run via the
- *    service handle scoped to the account in app code.
+ *  - robot             → platform-signed device token, re-checked against its
+ *    row on every request; queries run as the account (RLS enforced).
  *  - agent (dodi CLI)   → the same device token, for a device paired as an
  *    agent. Default-deny: only routes that pass `agentScope` accept it, and
  *    only when the device holds that scope. Queries run as the account (RLS
@@ -108,16 +106,17 @@ export async function resolveAuth(
   const token = readBearer(request);
   if (!token) throw new AuthError("Missing bearer token");
 
-  // Device bearer (platform-signed, stateless): the robot and the CLI.
+  // Device bearer (platform-signed): the robot and the CLI.
   const device = verifyDeviceBearer(token);
   if (device?.kind === "agent") {
-    // Agents are re-checked against their row on every request, so a revoke,
+    // Devices are re-checked against their row on every request, so a revoke,
     // an expiry or a narrowed grant takes effect at once rather than when the
     // 15-minute bearer runs out.
-    const row = await getActiveAgentClient(
+    const row = await getActiveDeviceClient(
       serviceDb,
       device.accountId,
       device.deviceId,
+      "agent",
     );
     if (!row)
       throw new AuthError("This agent connection was revoked or has expired");
@@ -138,11 +137,18 @@ export async function resolveAuth(
     };
   }
   if (device) {
-    // Queries run via the service handle and MUST be scoped to accountId in
-    // app code (RLS is bypassed for this path).
+    const row = await getActiveDeviceClient(
+      serviceDb,
+      device.accountId,
+      device.deviceId,
+      "robot",
+    );
+    // The code (not the bare 401) tells the device it was removed for good, as
+    // opposed to a bearer that merely ran out.
+    if (!row) throw new AuthError("This device was removed", "DEVICE_UNPAIRED");
     return {
       accountId: device.accountId,
-      db: serviceDb,
+      db: scopedDb(device.accountId),
       via: "robot",
       scopes: null,
       deviceId: device.deviceId,
@@ -231,7 +237,7 @@ export async function requireLogin(
 /** Helper: turn an AuthError into a JSON 401 (403 for ForbiddenError), rethrow anything else. */
 export function unauthorizedResponse(error: unknown): NextResponse | null {
   if (error instanceof AuthError) {
-    const code = error instanceof ForbiddenError ? error.code : undefined;
+    const { code } = error;
     return NextResponse.json(
       code ? { error: error.message, code } : { error: error.message },
       { status: error.status },

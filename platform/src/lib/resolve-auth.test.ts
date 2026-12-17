@@ -6,15 +6,15 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
  * device row on every request, and a revoked or expired agent is a 401.
  */
 
-const { getActiveAgentClientMock, getSessionMock, resolveActiveMembershipMock } =
+const { getActiveDeviceClientMock, getSessionMock, resolveActiveMembershipMock } =
   vi.hoisted(() => ({
-    getActiveAgentClientMock: vi.fn(),
+    getActiveDeviceClientMock: vi.fn(),
     getSessionMock: vi.fn(),
     resolveActiveMembershipMock: vi.fn(),
   }));
 
 vi.mock("@/services/authorized-clients", () => ({
-  getActiveAgentClient: getActiveAgentClientMock,
+  getActiveDeviceClient: getActiveDeviceClientMock,
 }));
 vi.mock("@/services/account-members", () => ({
   resolveActiveMembership: resolveActiveMembershipMock,
@@ -48,7 +48,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  getActiveAgentClientMock.mockReset();
+  getActiveDeviceClientMock.mockReset();
   getSessionMock.mockReset();
   resolveActiveMembershipMock.mockReset();
 });
@@ -57,7 +57,7 @@ describe("resolveAuth for agents", () => {
   const agentToken = () => issueDeviceBearer("acc-1", "dev-1", "agent");
 
   it("refuses an agent on a route that doesn't opt in", async () => {
-    getActiveAgentClientMock.mockResolvedValue({
+    getActiveDeviceClientMock.mockResolvedValue({
       id: "d",
       scopes: ["games"],
       name: "x",
@@ -68,7 +68,7 @@ describe("resolveAuth for agents", () => {
   });
 
   it("refuses an agent missing the route's scope", async () => {
-    getActiveAgentClientMock.mockResolvedValue({
+    getActiveDeviceClientMock.mockResolvedValue({
       id: "d",
       scopes: ["games"],
       name: "x",
@@ -79,7 +79,7 @@ describe("resolveAuth for agents", () => {
   });
 
   it("admits an agent holding the scope, as the account with RLS", async () => {
-    getActiveAgentClientMock.mockResolvedValue({
+    getActiveDeviceClientMock.mockResolvedValue({
       id: "d",
       scopes: ["games"],
       name: "x",
@@ -95,7 +95,7 @@ describe("resolveAuth for agents", () => {
   });
 
   it("is a 401 once the agent is revoked or expired", async () => {
-    getActiveAgentClientMock.mockResolvedValue(null);
+    getActiveDeviceClientMock.mockResolvedValue(null);
     const res = await requireAuth(requestWith(agentToken()), {
       agentScope: "any",
     });
@@ -104,7 +104,7 @@ describe("resolveAuth for agents", () => {
   });
 
   it("answers a 403 from requireAuth for a refused route", async () => {
-    getActiveAgentClientMock.mockResolvedValue({
+    getActiveDeviceClientMock.mockResolvedValue({
       id: "d",
       scopes: [],
       name: "x",
@@ -113,14 +113,7 @@ describe("resolveAuth for agents", () => {
     expect((res as Response).status).toBe(403);
   });
 
-  it("leaves robots and users unscoped", async () => {
-    const robot = await resolveAuth(
-      requestWith(issueDeviceBearer("acc-1", "robot-1")),
-    );
-    expect(robot.via).toBe("robot");
-    expect(robot.scopes).toBeNull();
-    expect(getActiveAgentClientMock).not.toHaveBeenCalled();
-
+  it("leaves users unscoped", async () => {
     getSessionMock.mockResolvedValue({
       user: { id: "acc-2" },
       session: { id: "sess-2" },
@@ -133,12 +126,37 @@ describe("resolveAuth for agents", () => {
     expect(user.via).toBe("user");
     expect(user.scopes).toBeNull();
     expect(user.sessionId).toBe("sess-2");
+    expect(getActiveDeviceClientMock).not.toHaveBeenCalled();
   });
 
   it("is still an AuthError without a token", async () => {
     await expect(
       resolveAuth(new Request("https://platform.test/")),
     ).rejects.toBeInstanceOf(AuthError);
+  });
+});
+
+describe("resolveAuth for robots", () => {
+  const robotToken = () => issueDeviceBearer("acc-1", "robot-1");
+
+  it("checks the robot's row on every request and stays inside the family's rows (RLS)", async () => {
+    getActiveDeviceClientMock.mockResolvedValue({ id: "d", scopes: [], name: "x" });
+    const robot = await resolveAuth(requestWith(robotToken()));
+    expect(getActiveDeviceClientMock).toHaveBeenCalledWith(
+      { role: "service" },
+      "acc-1",
+      "robot-1",
+      "robot",
+    );
+    expect(robot).toMatchObject({ via: "robot", scopes: null, deviceId: "robot-1" });
+    expect(robot.db).toMatchObject({ role: "scoped", accountId: "acc-1" });
+  });
+
+  it("is a 401 on the very next request after the robot was removed", async () => {
+    getActiveDeviceClientMock.mockResolvedValue(null);
+    const res = await requireAuth(requestWith(robotToken()));
+    expect((res as Response).status).toBe(401);
+    expect(await (res as Response).json()).toMatchObject({ code: "DEVICE_UNPAIRED" });
   });
 });
 

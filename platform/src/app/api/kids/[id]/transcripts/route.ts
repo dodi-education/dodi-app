@@ -6,9 +6,8 @@ import { requireAuth } from "@/lib/resolve-auth";
 import { getKid } from "@/services/kids";
 import {
   getTranscriptByDay,
-  insertTranscriptEntries,
   listTranscripts,
-  upsertTranscript,
+  saveTranscriptDay,
 } from "@/services/memory";
 
 interface RouteContext {
@@ -30,6 +29,11 @@ const AppendSchema = z.object({
   personaId: z.string().uuid().nullable().optional(),
   /** E2EE JSON mirror of ALL of the day's entries (ids + text). */
   contentEnc: z.string().min(1).max(2_000_000),
+  /**
+   * The version of the day `contentEnc` was merged onto (0 = none yet).
+   * Absent only from apps released before versions; they overwrite.
+   */
+  expectedVersion: z.number().int().min(0).optional(),
   entries: z.array(EntryInSchema).min(1).max(200),
 });
 
@@ -87,9 +91,12 @@ export async function GET(
 }
 
 /**
- * POST: upsert the day transcript (status back to open, mirror replaced) and
+ * POST: save the day transcript (status back to open, mirror replaced) and
  * append encrypted entries. Client-generated entry ids make retries idempotent.
- * Body: { localDate, personaId?, contentEnc, entries: [{ id, role, content_enc, occurred_at }] }
+ * Body: { localDate, personaId?, contentEnc, expectedVersion, entries: [{ id, role, content_enc, occurred_at }] }
+ *
+ * 409 VERSION_CONFLICT when another device saved the day since: the body
+ * carries the stored day to merge onto, and nothing was written.
  */
 export async function POST(
   request: Request,
@@ -115,31 +122,30 @@ export async function POST(
       );
     }
 
-    const { localDate, personaId, contentEnc, entries } = parsed.data;
-    const transcript = await upsertTranscript(db, {
+    const { localDate, personaId, contentEnc, expectedVersion, entries } =
+      parsed.data;
+    const result = await saveTranscriptDay(db, {
       accountId,
       kidId,
       localDate,
       personaId: personaId ?? kid.active_persona?.id ?? null,
-      status: "open",
       contentEnc,
+      expectedVersion,
+      entries,
     });
-
-    const inserted = await insertTranscriptEntries(
-      db,
-      entries.map((e) => ({
-        id: e.id,
-        transcript_id: transcript.id,
-        account_id: accountId,
-        kid_id: kidId,
-        role: e.role,
-        content_enc: e.content_enc,
-        occurred_at: e.occurred_at,
-      })),
-    );
+    if (result.status === "conflict") {
+      return NextResponse.json(
+        {
+          error: "Another device saved this day in the meantime",
+          code: "VERSION_CONFLICT",
+          transcript: result.current,
+        },
+        { status: 409 },
+      );
+    }
 
     return NextResponse.json(
-      { transcript, insertedCount: inserted.length },
+      { transcript: result.transcript, insertedCount: result.insertedCount },
       { status: 201 },
     );
   } catch (error) {

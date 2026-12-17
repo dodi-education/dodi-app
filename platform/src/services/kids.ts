@@ -136,13 +136,29 @@ export async function updateKid(
   db: Db,
   kidId: string,
   updates: KidUpdate,
-): Promise<Kid> {
-  await db
-    .updateTable("kids")
-    .set(updates)
-    .where("id", "=", kidId)
-    .returning("id")
-    .executeTakeFirstOrThrow();
+): Promise<Kid>;
+/** Null (nothing written) when kids.memory changed since `expectedMemoryVersion`. */
+export async function updateKid(
+  db: Db,
+  kidId: string,
+  updates: KidUpdate,
+  options: { expectedMemoryVersion?: number },
+): Promise<Kid | null>;
+export async function updateKid(
+  db: Db,
+  kidId: string,
+  updates: KidUpdate,
+  options: { expectedMemoryVersion?: number } = {},
+): Promise<Kid | null> {
+  let query = db.updateTable("kids").set(updates).where("id", "=", kidId);
+  if (options.expectedMemoryVersion !== undefined) {
+    query = query.where("memory_version", "=", options.expectedMemoryVersion);
+  }
+  const row = await query.returning("id").executeTakeFirst();
+  if (!row) {
+    if (options.expectedMemoryVersion !== undefined) return null;
+    throw new Error(`No kid ${kidId} to update`);
+  }
   const updated = await getKid(db, kidId);
   if (!updated) throw new Error(`Kid ${kidId} vanished after update`);
   return updated;

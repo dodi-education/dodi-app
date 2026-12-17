@@ -81,6 +81,7 @@ interface PostCapture {
     localDate: string;
     personaId: string | null;
     contentEnc: string;
+    expectedVersion: number;
     entries: Array<{
       id: string;
       role: string;
@@ -93,7 +94,9 @@ interface PostCapture {
 let posts: PostCapture[] = [];
 let getCalls: string[] = [];
 // Stored day rows by date, served to GET ?date=.
-let dayRows: Record<string, { content_enc: string | null } | null> = {};
+let dayRows: Record<string, { content_enc: string | null; version?: number } | null> = {};
+// Runs once when the next POST arrives, before it is judged (another device's save).
+let beforePost: (() => void) | null = null;
 let postOk = true;
 // When set, GETs park until the gate resolves (for the seed-merge race test).
 let getGate: Promise<void> | null = null;
@@ -102,13 +105,25 @@ function installRequestRouter() {
   dodiRequestSpy.mockImplementation(
     async (url: string, init?: { method?: string; body?: string }) => {
       if (init?.method === "POST") {
-        posts.push({ url, body: JSON.parse(init.body!) });
-        return { ok: postOk, status: postOk ? 201 : 500, json: async () => ({}) };
+        const body = JSON.parse(init.body!) as PostCapture["body"];
+        posts.push({ url, body });
+        if (!postOk) return { ok: false, status: 500, json: async () => ({}) };
+        beforePost?.();
+        beforePost = null;
+        // Like the platform: a save based on another version is refused.
+        const stored = dayRows[body.localDate] ?? null;
+        if (body.expectedVersion !== (stored ? (stored.version ?? 1) : 0)) {
+          return { ok: false, status: 409, json: async () => ({ transcript: stored }) };
+        }
+        const transcript = { content_enc: body.contentEnc, version: body.expectedVersion + 1 };
+        dayRows[body.localDate] = transcript;
+        return { ok: true, status: 201, json: async () => ({ transcript }) };
       }
       if (getGate) await getGate;
       const m = /date=(\d{4}-\d{2}-\d{2})/.exec(url);
       getCalls.push(m?.[1] ?? url);
-      const row = m ? (dayRows[m[1]] ?? null) : null;
+      const stored = m ? (dayRows[m[1]] ?? null) : null;
+      const row = stored && { version: 1, ...stored };
       return { ok: true, status: 200, json: async () => row };
     },
   );
@@ -158,6 +173,7 @@ describe("transcript-sync", () => {
     getCalls = [];
     dayRows = {};
     postOk = true;
+    beforePost = null;
     getGate = null;
     sessionRef.current = fakeSession;
     kidList.current = [{ id: KID, active_persona: { id: "persona-1" } }];
@@ -309,6 +325,68 @@ describe("transcript-sync", () => {
     expect(mirror.map((e) => e.text)).toEqual(["Kuckuck!", "Ich liebe Mangos"]);
     expect(posts[0].body.entries).toHaveLength(1);
     expect(posts[0].body.entries[0].content_enc).toBe("enc:Ich liebe Mangos");
+  });
+
+  it("merges with another device that saved the day meanwhile, losing nothing", async () => {
+    const tablet = sync;
+    const robot = freshSync();
+    tablet.beginDay(KID);
+    await tablet.syncAndSeed(KID);
+    // Separate devices have separate outboxes; the stub storage is shared, so
+    // the robot's save is played against the server only.
+    beforePost = () => {
+      dayRows["2026-06-18"] = {
+        content_enc: makeMirrorBlob([
+          { id: "robot-1", role: "kid", text: "am Roboter", occurred_at: "2026-06-18T11:00:00.000Z" },
+        ]),
+        version: 7,
+      };
+    };
+    tablet.recordRound({ role: "kid", text: "am Tablet", occurredAt: DAY1_NOON });
+    await tablet.flushNow(KID);
+
+    expect(posts.map((p) => p.body.expectedVersion)).toEqual([0, 7]);
+    const stored = () => decodeMirrorBlob(dayRows["2026-06-18"]!.content_enc!).map((e) => e.text);
+    expect(stored()).toEqual(["am Roboter", "am Tablet"]);
+    expect(readOutboxRaw(KID)).toBeNull();
+
+    // The next round builds on the merged day without another conflict…
+    tablet.recordRound({ role: "dodi", text: "Hallo!", occurredAt: "2026-06-18T12:01:00.000Z" });
+    await tablet.flushNow(KID);
+    expect(posts).toHaveLength(3);
+    // …and a device that comes later sees all of it.
+    robot.beginDay(KID);
+    await robot.syncAndSeed(KID);
+    robot.recordRound({ role: "kid", text: "wieder Roboter", occurredAt: "2026-06-18T12:02:00.000Z" });
+    await robot.flushNow(KID);
+    expect(stored()).toEqual(["am Roboter", "am Tablet", "Hallo!", "wieder Roboter"]);
+  });
+
+  it("keeps a round recorded while a save is on the wire", async () => {
+    beginDay(KID);
+    beforePost = () =>
+      recordRound({ role: "dodi", text: "mittendrin", occurredAt: "2026-06-18T12:00:01.000Z" });
+    recordRound({ role: "kid", text: "zuerst", occurredAt: DAY1_NOON });
+    await flushNow(KID);
+    await flushNow(KID);
+    expect(decodeMirrorBlob(dayRows["2026-06-18"]!.content_enc!).map((e) => e.text)).toEqual([
+      "zuerst",
+      "mittendrin",
+    ]);
+  });
+
+  it("gives up after repeated conflicts and keeps the outbox for later", async () => {
+    beginDay(KID);
+    recordRound({ role: "kid", text: "hallo", occurredAt: DAY1_NOON });
+    let version = 1;
+    const answer = dodiRequestSpy.getMockImplementation()!;
+    dodiRequestSpy.mockImplementation(async (url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "POST") dayRows["2026-06-18"] = { content_enc: null, version: (version += 1) };
+      return answer(url, init);
+    });
+    await flushNow(KID);
+    expect(posts).toHaveLength(5);
+    expect(readOutboxRaw(KID)!.entries).toHaveLength(1);
   });
 
   it("does not POST while the vault is locked, flushes after unlock", async () => {

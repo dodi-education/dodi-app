@@ -514,14 +514,15 @@ export async function revokeOwnAgent(
 }
 
 /**
- * The active, unexpired agent behind an agent bearer, or null when it was
- * revoked, expired or never was an agent. Service-role (runs before the
+ * The active, unexpired device behind a device bearer, or null when it was
+ * revoked, expired or never was of that kind. Service-role (runs before the
  * request has an account handle), so it is scoped to the account explicitly.
  */
-export async function getActiveAgentClient(
+export async function getActiveDeviceClient(
   db: Db,
   accountId: string,
   deviceId: string,
+  kind: "robot" | "agent",
   now: Date = new Date(),
 ): Promise<Pick<AuthorizedClient, "id" | "scopes" | "name"> | null> {
   const row = await db
@@ -529,7 +530,7 @@ export async function getActiveAgentClient(
     .select(["id", "scopes", "name"])
     .where("device_id", "=", deviceId)
     .where("account_id", "=", accountId)
-    .where("kind", "=", "agent")
+    .where("kind", "=", kind)
     .where("status", "=", "active")
     .where((eb) =>
       eb.or([

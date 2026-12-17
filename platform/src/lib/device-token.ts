@@ -1,13 +1,12 @@
 /**
- * Platform-signed, stateless tokens for the headless device flow (HMAC-SHA256
+ * Platform-signed tokens for the headless device flow (HMAC-SHA256
  * over a JSON payload). Two kinds:
  *  - challenge nonce: `{ t: "chal", deviceId, exp }` — returned by /challenge,
  *    signed by the device's ML-DSA key, and checked at /token.
  *  - device bearer:  `dodidev_<payload>.<mac>` with `{ t: "dev", accountId,
- *    deviceId, k, exp }` — issued by /token and accepted by resolveAuth. A robot
- *    bearer is verified statelessly (no DB), so it carries the account it
- *    resolves to; `k: "agent"` marks an agent (dodi CLI) bearer, which
- *    resolveAuth re-checks against the device row for its scopes.
+ *    deviceId, k, exp }` — issued by /token and accepted by resolveAuth, which
+ *    re-checks the device row on every request (a removed device is refused at
+ *    once). `k: "agent"` marks an agent (dodi CLI) bearer, which has scopes.
  */
 import crypto from "node:crypto";
 

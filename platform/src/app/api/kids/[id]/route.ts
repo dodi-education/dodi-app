@@ -32,6 +32,9 @@ const UpdateKidSchema = z.object({
   active_persona_id: z.string().uuid().nullable().optional(),
   active_companion_id: z.string().uuid().optional(),
   memory: z.string().max(100000).nullable().optional(),
+  // With `memory`: the memory_version the edit started from. A dossier that
+  // changed since (a conversation was processed) is a 409 MEMORY_CHANGED.
+  expected_memory_version: z.number().int().min(1).optional(),
   parent_notes: z.string().max(200000).nullable().optional(),
   // avatar_config + avatar_pin arrive as opaque client-encrypted ciphertext
   // (avatar_config is an enc:v1: JSON string stored in the jsonb column).
@@ -111,7 +114,12 @@ export async function PATCH(
     );
   }
 
-  const { active_persona_id, active_companion_id, ...kidUpdates } = result.data;
+  const {
+    active_persona_id,
+    active_companion_id,
+    expected_memory_version,
+    ...kidUpdates
+  } = result.data;
   try {
     if (active_companion_id !== undefined) {
       await setActiveCompanion(db, accountId, id, active_companion_id);
@@ -124,8 +132,16 @@ export async function PATCH(
     }
     const kid =
       Object.keys(kidUpdates).length > 0
-        ? await updateKid(db, id, kidUpdates)
+        ? await updateKid(db, id, kidUpdates, {
+            expectedMemoryVersion: expected_memory_version,
+          })
         : await getKid(db, id);
+    if (!kid) {
+      return NextResponse.json(
+        { error: "The memory changed in the meantime", code: "MEMORY_CHANGED" },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(kid);
   } catch (error) {
     if (error instanceof CompanionError) {

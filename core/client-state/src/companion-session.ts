@@ -394,6 +394,7 @@ export function createCompanionSession(deps: CompanionSessionDeps): CompanionSes
         resolveExecution: (input) => stores.execution.resolveExecution(input),
         invalidateKids: () => stores.kids.getState().invalidate(),
         reportUsage,
+        randomUUID: deps.randomUUID,
       }),
     buildHomeVoiceConfig:
       deps.services?.buildHomeVoiceConfig ?? ((kidId) => buildHomeVoiceConfig(sources, kidId)),

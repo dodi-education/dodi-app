@@ -572,6 +572,7 @@
     "parentNotesTitle": "Eltern-Notizen",
     "parentNotesHint": "Schreibe Notizen für dodi. Teile Kontext über dein Kind mit, den dodi kennen sollte (Allergien, Empfindlichkeiten, aktuelle Themen in der Schule, etc.). dodi liest diese, ändert sie aber nie.",
     "parentNotesPlaceholder": "z.B. Emma lernt gerade Multiplikation in der Schule. Sie ist schüchtern, wenn sie Fehler macht.",
+    "memoryChanged": "dodi hat diese Erinnerungen inzwischen aktualisiert, deshalb wurde nichts gespeichert. Kopiere deine Änderungen, lade neu und füge sie wieder ein.",
     "failedToSave": "Änderungen konnten nicht gespeichert werden",
     "kidNotFound": "Kind nicht gefunden"
   },

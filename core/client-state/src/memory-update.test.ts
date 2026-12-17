@@ -46,6 +46,8 @@ import { createMemoryUpdater } from "./memory-update";
 import type { VaultSession } from "@dodi/vault";
 import type { Kid, Persona } from "@dodi/types/database";
 
+let uuidSeq = 0;
+
 // The real execution resolver maps a BYOK provider to its vault key; this fake
 // does the same over the suite's `getKey`.
 const runClientMemoryUpdate = createMemoryUpdater({
@@ -62,9 +64,10 @@ const runClientMemoryUpdate = createMemoryUpdater({
   },
   invalidateKids: () => invalidate(),
   reportUsage: () => {},
+  randomUUID: () => `uuid-${(uuidSeq += 1)}`,
 });
 
-const KID = { id: "pid", memory: null, active_persona: null };
+const KID = { id: "pid", memory: null, memory_version: 3, active_persona: null };
 
 const FULL_CONFIG = {
   voiceProvider: "gemini",
@@ -91,6 +94,7 @@ function day(
     id,
     local_date: localDate,
     status: "open",
+    version: 2,
     content_enc:
       entries === null
         ? null
@@ -117,28 +121,28 @@ const TODAY = new Date().toLocaleDateString("en-CA");
 
 function routeDodi(opts: {
   config?: unknown;
-  patchOk?: boolean;
   transcripts?: unknown[];
   memories?: unknown[];
   syncOk?: boolean;
+  /** Status of each memory-sync call in turn (default: all fine). */
+  syncStatuses?: number[];
 } = {}) {
   const {
     config = FULL_CONFIG,
-    patchOk = true,
     transcripts = [],
     memories = [],
     syncOk = true,
+    syncStatuses = [],
   } = opts;
+  const statuses = [...syncStatuses];
 
   dodiRequest.mockImplementation(async (url: string, init?: { method?: string; body?: string }) => {
     if (url === "/api/ai/config") {
       return { ok: true, json: async () => config };
     }
     if (url.includes("/memory-sync")) {
-      return {
-        ok: syncOk,
-        json: async () => ({ created: [], reinforced: [], discarded: [] }),
-      };
+      const status = statuses.shift() ?? (syncOk ? 200 : 500);
+      return { ok: status < 400, status, json: async () => ({}) };
     }
     if (url.includes("/transcripts")) {
       return { ok: true, json: async () => transcripts };
@@ -147,7 +151,7 @@ function routeDodi(opts: {
       return { ok: true, json: async () => memories };
     }
     if (url.startsWith("/api/kids/") && init?.method === "PATCH") {
-      return { ok: patchOk, json: async () => ({}) };
+      throw new Error("the dossier travels with the memory sync");
     }
     return { ok: true, json: async () => ({}) };
   });
@@ -159,8 +163,10 @@ const syncCalls = () =>
     .map(
       (c) =>
         JSON.parse((c[1] as { body: string }).body) as {
-          creates?: Array<{ sources: Array<{ transcript_entry_id: string }> }>;
-          markProcessedTranscriptIds: string[];
+          creates?: Array<{ id: string; sources: Array<{ id: string; transcript_entry_id: string }> }>;
+          processedTranscripts: Array<{ id: string; version: number }>;
+          expectedMemoryVersion?: number;
+          memoryDossierEnc?: string;
         },
     );
 
@@ -190,7 +196,7 @@ describe("runClientMemoryUpdate", () => {
     vi.clearAllMocks();
   });
 
-  it("processes a past day from its mirror: entry_id prompt lines, sync, dossier PATCH", async () => {
+  it("processes a past day from its mirror: entry_id prompt lines, one sync with the dossier", async () => {
     routeDodi({
       transcripts: [day("t1", "2026-06-18", [DODI_ENTRY, KID_ENTRY])],
     });
@@ -206,15 +212,12 @@ describe("runClientMemoryUpdate", () => {
     expect(prompt).toContain("entry_id=e-kid-1");
     expect(prompt).toContain("Kid: Ich liebe Mangos");
 
-    // The day is marked processed and the dossier PATCHed.
-    expect(syncCalls()[0].markProcessedTranscriptIds).toEqual(["t1"]);
-    const patchCall = dodiRequest.mock.calls.find(
-      (c) =>
-        String(c[0]) === "/api/kids/pid" &&
-        (c[1] as { method?: string } | undefined)?.method === "PATCH",
-    );
-    expect(JSON.parse((patchCall![1] as { body: string }).body)).toEqual({
-      memory: "enc:NEW DOSSIER",
+    // One write: the day, the dossier and the versions both were read at.
+    expect(syncCalls()).toHaveLength(1);
+    expect(syncCalls()[0]).toMatchObject({
+      processedTranscripts: [{ id: "t1", version: 2 }],
+      expectedMemoryVersion: 3,
+      memoryDossierEnc: "enc:NEW DOSSIER",
     });
   });
 
@@ -258,8 +261,9 @@ describe("runClientMemoryUpdate", () => {
     expect(ok).toBe(true);
     expect(provider.generateJson).not.toHaveBeenCalled();
     expect(provider.generateText).not.toHaveBeenCalled();
-    expect(syncCalls()[0].markProcessedTranscriptIds).toEqual(["t1"]);
-    // No dossier PATCH on the trivial-only path.
+    expect(syncCalls()[0].processedTranscripts).toEqual([{ id: "t1", version: 2 }]);
+    // No dossier on the trivial-only path.
+    expect(syncCalls()[0].memoryDossierEnc).toBeUndefined();
     expect(invalidate).not.toHaveBeenCalled();
   });
 
@@ -272,7 +276,7 @@ describe("runClientMemoryUpdate", () => {
 
     expect(await runClientMemoryUpdate("pid", { includeToday: true })).toBe(true);
     expect(provider.generateJson).toHaveBeenCalledTimes(1);
-    expect(syncCalls()[0].markProcessedTranscriptIds).toEqual(["t-today"]);
+    expect(syncCalls()[0].processedTranscripts.map((t) => t.id)).toEqual(["t-today"]);
   });
 
   it("skips a corrupted mirror day (left open) while processing the others", async () => {
@@ -287,7 +291,7 @@ describe("runClientMemoryUpdate", () => {
 
     expect(ok).toBe(true);
     const sync = syncCalls()[0];
-    expect(sync.markProcessedTranscriptIds).toEqual(["t-good"]); // t-bad NOT closed
+    expect(sync.processedTranscripts.map((t) => t.id)).toEqual(["t-good"]); // t-bad NOT closed
     const prompt = provider.generateJson.mock.calls[0][1] as string;
     expect(prompt).not.toContain("t-bad");
   });
@@ -304,16 +308,38 @@ describe("runClientMemoryUpdate", () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it("returns false and does not invalidate when the dossier PATCH fails", async () => {
-    routeDodi({
-      transcripts: [day("t1", "2026-06-18", [KID_ENTRY])],
-      patchOk: false,
+  it("cites a new memory's sources in the dossier of the same write", async () => {
+    routeDodi({ transcripts: [day("t1", "2026-06-18", [KID_ENTRY])] });
+    provider.generateJson.mockResolvedValue({
+      creates: [{ content: "Loves mangos", category: "interest", transcript_entry_ids: ["e-kid-1"] }],
+      reinforces: [],
+      discards: [],
+      dossier: "- Loves mangos",
     });
 
-    const ok = await runClientMemoryUpdate("pid");
+    await runClientMemoryUpdate("pid");
 
-    expect(ok).toBe(false);
-    expect(invalidate).not.toHaveBeenCalled();
+    const sync = syncCalls()[0];
+    const sourceId = sync.creates![0].sources[0].id;
+    expect(sync.memoryDossierEnc).toBe(`enc:- Loves mangos [source:${sourceId}]`);
+  });
+
+  it("starts over from the new dossier when it changed meanwhile, once", async () => {
+    const transcripts = [day("t1", "2026-06-18", [KID_ENTRY])];
+    loadOne
+      .mockResolvedValueOnce(KID)
+      .mockResolvedValueOnce({ ...KID, memory: "PARENT EDIT", memory_version: 4 });
+    routeDodi({ transcripts, syncStatuses: [409, 200] });
+
+    expect(await runClientMemoryUpdate("pid")).toBe(true);
+    expect(invalidate).toHaveBeenCalledTimes(2); // before the retry, after the write
+    expect(syncCalls().map((s) => s.expectedMemoryVersion)).toEqual([3, 4]);
+    expect(provider.generateJson.mock.calls[1][1]).toContain("PARENT EDIT");
+
+    vi.clearAllMocks();
+    routeDodi({ transcripts, syncStatuses: [409, 409] });
+    expect(await runClientMemoryUpdate("pid")).toBe(false);
+    expect(syncCalls()).toHaveLength(2);
   });
 
   it("returns false (not throw) when the vault is terminally locked", async () => {

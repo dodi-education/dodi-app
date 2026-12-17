@@ -572,6 +572,7 @@
     "parentNotesTitle": "Parent Notes",
     "parentNotesHint": "Write notes for dodi to read. Use this to share context about your child that dodi should know (allergies, sensitivities, current topics at school, etc.). dodi reads these but never modifies them.",
     "parentNotesPlaceholder": "e.g., Emma is currently learning multiplication at school. She's shy about making mistakes.",
+    "memoryChanged": "dodi updated this memory in the meantime, so nothing was saved. Copy your changes, reload and add them again.",
     "failedToSave": "Failed to save changes",
     "kidNotFound": "Kid not found"
   },

@@ -722,6 +722,10 @@ export interface Kids {
    */
   memory: string | null;
   /**
+   * Grows with every change of memory (trigger). A writer names the version it read; a stale one is refused.
+   */
+  memory_version: Generated<number>;
+  /**
    * Persisted output mute: NULL = dodi may produce sound; a timestamp = kid muted dodi's audio output (no speech, game-requested speech refused). Orthogonal to deafened_dodi_at (hearing): the two compose freely.
    */
   muted_dodi_at: Timestamp | null;
@@ -880,6 +884,10 @@ export interface Transcripts {
   processed_at: Timestamp | null;
   status: Generated<"open" | "processed">;
   updated_at: Generated<Timestamp>;
+  /**
+   * Grows with every change of content_enc (trigger). A writer names the version it read; a stale one is refused.
+   */
+  version: Generated<number>;
 }
 
 export interface UserKeys {

@@ -11,6 +11,7 @@ import {
   tokenizeDossier,
   type MemoryRow,
 } from "./kid-memory";
+import { flowErrorText } from "./flow-error";
 import { bodyOf, json, lockedVault, routedApi, spyKids, unlockedVault } from "./parent-pages.test-support";
 
 const A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -69,39 +70,65 @@ describe("kid memory", () => {
   it("saves notes (and the dossier only when edited), sealed", async () => {
     const { vault, session } = unlockedVault();
     const { kids, invalidate } = spyKids();
-    const api = routedApi({ "/api/kids/k1": json({}) });
+    const api = routedApi({ "/api/kids/k1": () => json({ memory_version: 5 }) });
     await saveKidMemory({ api, kids, vault }, "k1", { parentNotes: "Shy at first" });
     const first = bodyOf(api, "/api/kids/k1");
     expect(session.decryptField(first.parent_notes as string)).toBe("Shy at first");
     expect("memory" in first).toBe(false);
+    expect("expected_memory_version" in first).toBe(false);
 
-    await saveKidMemory({ api, kids, vault }, "k1", { parentNotes: "", memory: "" });
-    expect(bodyOf(api, "/api/kids/k1", 1)).toEqual({ parent_notes: null, memory: null });
+    const version = await saveKidMemory(
+      { api, kids, vault },
+      "k1",
+      { parentNotes: "", memory: { text: "", version: 4 } },
+    );
+    expect(version).toBe(5);
+    expect(bodyOf(api, "/api/kids/k1", 1)).toEqual({
+      parent_notes: null,
+      memory: null,
+      expected_memory_version: 4,
+    });
     expect(invalidate).toHaveBeenCalledTimes(2);
   });
 
+  it("refuses to save over a dossier dodi updated during the edit", async () => {
+    const { vault } = unlockedVault();
+    const { kids, invalidate } = spyKids();
+    const api = routedApi({ "/api/kids/k1": json({ code: "MEMORY_CHANGED" }, 409) });
+    const error = await saveKidMemory(
+      { api, kids, vault },
+      "k1",
+      { parentNotes: "", memory: { text: "mine", version: 4 } },
+    ).catch((e: unknown) => e);
+    expect(error).toMatchObject({ reason: "memory_changed" });
+    expect(flowErrorText(error, "generic", { memoryChanged: "changed" })).toBe("changed");
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
   const active = [{ id: "m1", sources: [{ id: A }] }] as unknown as MemoryRow[];
+  const memoryVersion = 3;
   const dossier = `Likes cats [source:${A}]\nLikes trains [source:${B}]`;
 
   it("discards a memory and saves the dossier without its citations", async () => {
     const { vault, session } = unlockedVault();
     const { kids } = spyKids();
-    const api = routedApi({ "/api/kids/k1/memories": json({}), "/api/kids/k1": json({}) });
+    const api = routedApi({ "/api/kids/k1/memories": json({}), "/api/kids/k1": json({ memory_version: 4 }) });
     const result = await discardKidMemory(
       { api, kids, vault },
-      { kidId: "k1", memoryId: "m1", activeMemories: active, memory: dossier, isEditingMemory: false },
+      { kidId: "k1", memoryId: "m1", activeMemories: active, memory: dossier, memoryVersion, isEditingMemory: false },
     );
     expect(bodyOf(api, "/api/kids/k1/memories")).toEqual({ memoryId: "m1", by: "parent" });
     expect(result.memory).not.toContain(A);
     expect(result.memory).toContain(B);
     expect(session.decryptField(bodyOf(api, "/api/kids/k1").memory as string)).toBe(result.memory);
-    expect(result.isDossierSaveFailed).toBe(false);
+    expect(bodyOf(api, "/api/kids/k1").expected_memory_version).toBe(3);
+    expect(result).toMatchObject({ memoryVersion: 4, dossierSaveError: null });
   });
 
   it("only updates the text while the parent is editing; reports a failed dossier save", async () => {
     const { vault } = unlockedVault();
     const { kids } = spyKids();
-    const input = { kidId: "k1", memoryId: "m1", activeMemories: active, memory: dossier };
+    const input = { kidId: "k1", memoryId: "m1", activeMemories: active, memory: dossier, memoryVersion };
     const editing = routedApi({ "/api/kids/k1/memories": json({}) });
     const result = await discardKidMemory({ api: editing, kids, vault }, { ...input, isEditingMemory: true });
     expect(result.memory).not.toContain(A);
@@ -109,7 +136,7 @@ describe("kid memory", () => {
 
     const failing = routedApi({ "/api/kids/k1/memories": json({}), "/api/kids/k1": json({}, 500) });
     const failed = await discardKidMemory({ api: failing, kids, vault }, { ...input, isEditingMemory: false });
-    expect(failed.isDossierSaveFailed).toBe(true);
+    expect(failed).toMatchObject({ memoryVersion: 3, dossierSaveError: { reason: "request_failed" } });
 
     const rejected = routedApi({ "/api/kids/k1/memories": json({}, 500) });
     await expect(

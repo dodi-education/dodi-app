@@ -8,7 +8,7 @@
  * sealed again before a save.
  */
 import { removeDossierCitations } from "@dodi/ai/memory-prompt";
-import type { Memory, MemorySourceWithEntry } from "@dodi/types/database";
+import type { Kid, Memory, MemorySourceWithEntry } from "@dodi/types/database";
 import { decryptContent, encryptKidFields, type VaultSession } from "@dodi/vault";
 
 import { FlowError, jsonInit, serverErrorOf } from "./flow-error";
@@ -153,31 +153,56 @@ export function citationEntriesOf(
 
 // ----- Saves ----------------------------------------------------------------------
 
+/** An edited dossier and the kids.memory_version the edit started from. */
+export interface DossierEdit {
+  text: string;
+  version: number;
+}
+
+/** PATCH the kid's sealed fields; resolves its new memory version. */
+async function patchKidMemory(
+  api: PlatformApi,
+  kidId: string,
+  body: { parent_notes?: string | null; memory?: string | null; expected_memory_version?: number },
+): Promise<number> {
+  const res = await api.request(`/api/kids/${kidId}`, jsonInit("PATCH", body));
+  if (res.status === 409) throw new FlowError("memory_changed");
+  if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
+  return ((await res.json()) as Pick<Kid, "memory_version">).memory_version;
+}
+
 /**
- * Save the parent notes, and the dossier when the parent edited it (`memory`
- * undefined leaves it alone). Both sealed before they leave the device.
+ * Save the parent notes, and the dossier when the parent edited it (absent
+ * leaves it alone). Both sealed before they leave the device. Resolves the
+ * memory version the next edit starts from; throws `memory_changed` (nothing
+ * saved) when dodi updated the dossier during the edit.
  */
 export async function saveKidMemory(
   deps: KidMemoryDeps,
   kidId: string,
-  fields: { parentNotes: string; memory?: string },
-): Promise<void> {
+  fields: { parentNotes: string; memory?: DossierEdit },
+): Promise<number> {
   const session = deps.vault.getState().session;
   if (!session) throw new FlowError("vault_locked");
   const plain: { parent_notes: string | null; memory?: string | null } = {
     parent_notes: fields.parentNotes || null,
   };
-  if (fields.memory !== undefined) plain.memory = fields.memory || null;
-  const res = await deps.api.request(`/api/kids/${kidId}`, jsonInit("PATCH", encryptKidFields(session, plain)));
-  if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
+  if (fields.memory) plain.memory = fields.memory.text || null;
+  const version = await patchKidMemory(deps.api, kidId, {
+    ...encryptKidFields(session, plain),
+    ...(fields.memory ? { expected_memory_version: fields.memory.version } : {}),
+  });
   deps.kids.getState().invalidate();
+  return version;
 }
 
 export interface DiscardResult {
   /** The dossier with the memory's citations stripped (unchanged when it had none). */
   memory: string;
-  /** The stripped dossier could not be saved (the discard itself went through). */
-  isDossierSaveFailed: boolean;
+  /** The version the returned dossier is stored at. */
+  memoryVersion: number;
+  /** Why the stripped dossier could not be saved (the discard itself went through); null = fine. */
+  dossierSaveError: FlowError | null;
 }
 
 /**
@@ -195,6 +220,8 @@ export async function discardKidMemory(
     memoryId: string;
     activeMemories: MemoryRow[];
     memory: string;
+    /** The kids.memory_version `memory` was read at. */
+    memoryVersion: number;
     isEditingMemory: boolean;
   },
 ): Promise<DiscardResult> {
@@ -208,18 +235,22 @@ export async function discardKidMemory(
 
   const sourceIds = target?.sources.map((s) => s.id) ?? [];
   const updated = removeDossierCitations(input.memory, sourceIds);
-  let isDossierSaveFailed = false;
+  let { memoryVersion } = input;
+  let dossierSaveError: FlowError | null = null;
   if (updated !== input.memory) {
     const session = deps.vault.getState().session;
     if (session && !input.isEditingMemory) {
       const enc = encryptKidFields(session, { memory: updated || null });
-      const dossierRes = await deps.api.request(
-        `/api/kids/${input.kidId}`,
-        jsonInit("PATCH", { memory: enc.memory }),
-      );
-      if (dossierRes.ok) deps.kids.getState().invalidate();
-      else isDossierSaveFailed = true;
+      try {
+        memoryVersion = await patchKidMemory(deps.api, input.kidId, {
+          memory: enc.memory,
+          expected_memory_version: memoryVersion,
+        });
+        deps.kids.getState().invalidate();
+      } catch (error) {
+        dossierSaveError = error instanceof FlowError ? error : new FlowError("request_failed");
+      }
     }
   }
-  return { memory: updated, isDossierSaveFailed };
+  return { memory: updated, memoryVersion, dossierSaveError };
 }

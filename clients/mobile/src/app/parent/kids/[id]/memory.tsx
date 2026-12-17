@@ -43,6 +43,8 @@ export default function KidMemoryScreen() {
   const { formatDateTime } = useAccountDateFormat();
   const [kid, setKid] = useState<Kid | null>(null);
   const [memory, setMemory] = useState("");
+  // The version the shown dossier was read at: saving over a newer one is refused.
+  const [memoryVersion, setMemoryVersion] = useState(0);
   const [parentNotes, setParentNotes] = useState("");
   const [isEditingMemory, setIsEditingMemory] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export default function KidMemoryScreen() {
   const applyKid = useCallback((data: Kid) => {
     setKid(data);
     setMemory(data.memory ?? "");
+    setMemoryVersion(data.memory_version);
     setParentNotes(data.parent_notes ?? "");
   }, []);
 
@@ -112,12 +115,14 @@ export default function KidMemoryScreen() {
     setError(null);
     setIsSaving(true);
     try {
-      await saveKidMemory(parentFlowDeps(), id, {
+      const version = await saveKidMemory(parentFlowDeps(), id, {
         parentNotes,
-        ...(isEditingMemory ? { memory } : {}),
+        ...(isEditingMemory ? { memory: { text: memory, version: memoryVersion } } : {}),
       });
+      // A notes-only save says nothing about the dossier on screen.
+      if (isEditingMemory) setMemoryVersion(version);
     } catch (err) {
-      setError(flowErrorText(err, t("failedToSave"), { vaultLocked: t("vaultLocked") }));
+      setError(flowErrorText(err, t("failedToSave"), { vaultLocked: t("vaultLocked"), memoryChanged: t("memoryChanged") }));
       setIsSaving(false);
       return;
     }
@@ -140,10 +145,16 @@ export default function KidMemoryScreen() {
         memoryId,
         activeMemories,
         memory,
+        memoryVersion,
         isEditingMemory,
       });
       if (result.memory !== memory) setMemory(result.memory);
-      if (result.isDossierSaveFailed) setError(t("failedToSave"));
+      setMemoryVersion(result.memoryVersion);
+      if (result.dossierSaveError) {
+        setError(
+          flowErrorText(result.dossierSaveError, t("failedToSave"), { memoryChanged: t("memoryChanged") }),
+        );
+      }
       await loadStructured(id);
     } catch {
       setError(t("failedToDiscard"));

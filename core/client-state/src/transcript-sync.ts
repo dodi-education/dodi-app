@@ -11,6 +11,8 @@
  *
  * The day model is seeded from the stored mirror at connect and only ever
  * MERGED by id (never replaced), so concurrent rounds can't be orphaned.
+ * Other devices may talk to the same kid: a save names the version of the day
+ * it was merged onto, and a 409 brings the stored day to merge onto instead.
  * One instance per companion session (one active kid at a time).
  */
 
@@ -54,6 +56,14 @@ const OUTBOX_MAX_ENTRIES = 500;
 const MIRROR_MAX_ENTRIES = 2000;
 // POST body allows at most 200 entries — large offline backlogs go in chunks.
 const FLUSH_MAX_ENTRIES_PER_POST = 200;
+// Another device keeps saving the same day: give up for now, retry next flush.
+const MAX_MERGE_ATTEMPTS = 5;
+
+/** A stored day: its turns and the version they were read at (0 = no such day). */
+interface StoredDay {
+  entries: TranscriptMirrorEntry[];
+  version: number;
+}
 
 export interface TranscriptSyncDeps {
   api: Pick<PlatformApi, "request">;
@@ -109,6 +119,7 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
   let currentKidId: string | null = null;
   let dayDate = "";
   let dayEntries: TranscriptMirrorEntry[] = [];
+  let dayVersion = 0;
   let daySeeded = false;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
   // All seed/flush work runs through one serialized chain so a seed can never
@@ -150,27 +161,81 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
     }
   }
 
-  async function fetchDayMirror(kidId: string, date: string): Promise<TranscriptMirrorEntry[]> {
-    const session = deps.getSession();
-    if (!session) return [];
+  function openDay(session: VaultSession, row: Transcript | null): StoredDay {
+    return {
+      entries: decryptTranscriptMirror(session, row?.content_enc) ?? [],
+      version: row?.version ?? 0,
+    };
+  }
+
+  async function fetchDay(
+    session: VaultSession,
+    kidId: string,
+    date: string,
+  ): Promise<StoredDay> {
     const res = await api.request(`/api/kids/${kidId}/transcripts?date=${date}`);
     if (!res.ok) throw new Error(`transcript day fetch failed (${res.status})`);
-    const row = (await res.json()) as Transcript | null;
-    return decryptTranscriptMirror(session, row?.content_enc) ?? [];
+    return openDay(session, (await res.json()) as Transcript | null);
   }
 
   /** Seed today's day model from the stored mirror (merge, never replace). */
   async function seedDay(kidId: string): Promise<void> {
     if (daySeeded || currentKidId !== kidId) return;
-    if (!deps.getSession()) return; // locked — retry next connect
+    const session = deps.getSession();
+    if (!session) return; // locked — retry next connect
+    const date = dayDate;
     try {
-      const mirror = await fetchDayMirror(kidId, dayDate);
-      if (currentKidId !== kidId) return;
-      dayEntries = mergeById(mirror, dayEntries);
+      const stored = await fetchDay(session, kidId, date);
+      if (currentKidId !== kidId || dayDate !== date) return;
+      dayEntries = mergeById(stored.entries, dayEntries);
+      dayVersion = stored.version;
       daySeeded = true;
     } catch {
       // network failure — day model keeps local rounds; seed retries later
     }
+  }
+
+  /**
+   * Save one day with a chunk of new entries. When another device saved the
+   * day first, its turns are merged in and the save is repeated. Resolves the
+   * day as stored, or null when it could not be saved now.
+   */
+  async function saveDay(
+    session: VaultSession,
+    kidId: string,
+    input: { date: string; personaId: string | null; day: StoredDay; chunk: OutboxEntry[] },
+  ): Promise<StoredDay | null> {
+    let { day } = input;
+    const entries = encryptTranscriptEntries(session, input.chunk);
+    for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
+      const res = await api
+        .request(`/api/kids/${kidId}/transcripts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            localDate: input.date,
+            personaId: input.personaId,
+            contentEnc: encryptTranscriptMirror(session, day.entries),
+            expectedVersion: day.version,
+            entries,
+          }),
+        })
+        .catch(() => null);
+      if (!res) return null;
+      if (res.status === 409) {
+        const body = (await res.json().catch(() => null)) as {
+          transcript?: Transcript | null;
+        } | null;
+        if (body?.transcript === undefined) return null;
+        const stored = openDay(session, body.transcript);
+        day = { version: stored.version, entries: mergeById(stored.entries, day.entries) };
+        continue;
+      }
+      if (!res.ok) return null;
+      const { transcript } = (await res.json()) as { transcript: Transcript };
+      return { ...day, version: transcript.version };
+    }
+    return null;
   }
 
   /**
@@ -199,45 +264,25 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
         occurred_at: e.occurredAt,
       }));
 
-      let base: TranscriptMirrorEntry[];
+      let day: StoredDay;
       const isLiveDay = currentKidId === kidId && date === dayDate && daySeeded;
       if (isLiveDay) {
-        base = dayEntries;
+        day = { entries: dayEntries, version: dayVersion };
       } else {
         // Crash recovery / stale day / pre-seed: merge onto the stored mirror.
         try {
-          base = await fetchDayMirror(kidId, date);
+          day = await fetchDay(session, kidId, date);
         } catch {
           return; // offline — keep outbox, retry later
         }
       }
-
-      const merged = mergeById(base, groupEntries);
-      const mirrorBlob = encryptTranscriptMirror(session, merged);
+      day = { ...day, entries: mergeById(day.entries, groupEntries) };
 
       for (let i = 0; i < group.length; i += FLUSH_MAX_ENTRIES_PER_POST) {
         const chunk = group.slice(i, i + FLUSH_MAX_ENTRIES_PER_POST);
-        const res = await api
-          .request(`/api/kids/${kidId}/transcripts`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              localDate: date,
-              personaId,
-              contentEnc: mirrorBlob,
-              entries: encryptTranscriptEntries(
-                session,
-                chunk.map((e) => ({
-                  id: e.id,
-                  role: e.role,
-                  text: e.text,
-                  occurredAt: e.occurredAt,
-                })),
-              ),
-            }),
-          })
-          .catch(() => null);
-        if (!res || !res.ok) return; // keep the un-acked rest, retry later
+        const saved = await saveDay(session, kidId, { date, personaId, day, chunk });
+        if (!saved) return; // keep the un-acked rest, retry later
+        day = saved;
 
         const ackedIds = new Set(chunk.map((e) => e.id));
         writeOutbox(
@@ -246,7 +291,9 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
         );
       }
       if (currentKidId === kidId && date === dayDate) {
-        dayEntries = merged;
+        // Merge: a round may have been recorded while the save was on the wire.
+        dayEntries = mergeById(day.entries, dayEntries);
+        dayVersion = day.version;
         daySeeded = true;
       }
     }
@@ -265,6 +312,7 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
       currentKidId = kidId;
       dayDate = localDay();
       dayEntries = [];
+      dayVersion = 0;
       daySeeded = false;
       // One-time residue cleanup of the pre-rework storage batching keys.
       try {
@@ -285,6 +333,7 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
       if (today !== dayDate) {
         dayDate = today;
         dayEntries = [];
+        dayVersion = 0;
         daySeeded = false;
       }
 
