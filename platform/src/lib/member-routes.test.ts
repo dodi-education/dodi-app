@@ -17,6 +17,7 @@ const MEMBER_ANY_ROUTES: Record<string, string[]> = {
   "authorized-clients/register/route.ts": ["any"],
   "feedback/route.ts": ["any"],
   "kids/route.ts": ["any"],
+  "vault/data-keys/route.ts": ["any"],
   "vault/keys/route.ts": ["any"],
   "vault/unlock-keys/route.ts": ["any"],
 };

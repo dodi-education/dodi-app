@@ -189,7 +189,7 @@ export async function saveKidMemory(
   };
   if (fields.memory) plain.memory = fields.memory.text || null;
   const version = await patchKidMemory(deps.api, kidId, {
-    ...encryptKidFields(session, plain),
+    ...encryptKidFields(session.forKid(kidId), plain),
     ...(fields.memory ? { expected_memory_version: fields.memory.version } : {}),
   });
   deps.kids.getState().invalidate();
@@ -240,7 +240,7 @@ export async function discardKidMemory(
   if (updated !== input.memory) {
     const session = deps.vault.getState().session;
     if (session && !input.isEditingMemory) {
-      const enc = encryptKidFields(session, { memory: updated || null });
+      const enc = encryptKidFields(session.forKid(input.kidId), { memory: updated || null });
       try {
         memoryVersion = await patchKidMemory(deps.api, input.kidId, {
           memory: enc.memory,

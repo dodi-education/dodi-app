@@ -106,6 +106,7 @@ export function createInMemoryOfflineBackend(): OfflineCacheBackend {
 // --- Cache keys -------------------------------------------------------------
 
 const KIDS_KEY = "kids";
+const DATA_KEYS_KEY = "data-keys";
 
 function gamesKey(kidId: string): string {
   return `games:${kidId}`;
@@ -208,6 +209,11 @@ export function createOfflineCache({ backend, vaultKeys }: OfflineCacheDeps): De
       await write("kv", KIDS_KEY, rows);
     },
     readKidRows: <T>() => read<T[]>("kv", KIDS_KEY),
+
+    writeDataKeys: async (keys) => {
+      await write("kv", DATA_KEYS_KEY, keys);
+    },
+    readDataKeys: <T>() => read<T[]>("kv", DATA_KEYS_KEY),
 
     writeGameRows: async (kidId, rows) => {
       await write("kv", gamesKey(kidId), rows);

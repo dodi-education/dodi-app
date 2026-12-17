@@ -48,14 +48,15 @@ const flushNow = (kidId: string): Promise<void> => sync.flushNow(kidId);
 
 // --- stub cipher session (real mirror helpers delegate to these) ------------
 
-const fakeSession = {
+const fakeSession: VaultSession = {
+  forKid: () => fakeSession,
   encryptField: (t: string) => `enc:${t}`,
   decryptField: (s: string | null) =>
     s == null ? null : s.startsWith("enc:") ? s.slice(4) : s,
   encryptJson: (v: unknown) => `encjson:${JSON.stringify(v)}`,
   decryptJson: (s: string | null | undefined) =>
     s && s.startsWith("encjson:") ? JSON.parse(s.slice(8)) : null,
-};
+} as unknown as VaultSession;
 
 interface MirrorEntry {
   id: string;

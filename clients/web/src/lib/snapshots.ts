@@ -51,6 +51,7 @@ export const snapshotDeps: SnapshotDeps = {
   api: { request: (path, init) => dodi.request(path, init) },
   connectivity: clientState.connectivity,
   offline: offlineCache,
+  getSession: () => clientState.vault.getState().session,
   friends: {
     ensureFriendKeys,
     listFriends: async (kid, keys, session) =>

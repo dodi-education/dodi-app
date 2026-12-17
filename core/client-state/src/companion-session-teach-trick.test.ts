@@ -94,7 +94,7 @@ function setup() {
   const customTricks = createStore(() => ({
     byCompanion: {} as Record<string, CustomTrickView[]>,
     load: async () => [...saved],
-    save: vi.fn(async (_companionId: string, record: ReturnType<typeof learned>["record"]) => {
+    save: vi.fn(async (_kidId: string, _companionId: string, record: ReturnType<typeof learned>["record"]) => {
       const view = { id: `t${saved.length + 1}`, ...record, script: record.script } as unknown as CustomTrickView;
       saved.push(view);
       return view;

@@ -480,7 +480,7 @@ export function createGamePlaySession(
       await upsertAutosaveSnapshot(deps.snapshots, {
         kidId: info.kidId,
         gameId: info.gameId,
-        ...sealOwnSnapshot(session, content),
+        ...sealOwnSnapshot(session.forKid(info.kidId), content),
       });
       lastAutosaved = serialized;
     } catch (error) {
@@ -705,7 +705,7 @@ export function createGamePlaySession(
       await createOwnSnapshot(deps.snapshots, {
         kidId,
         gameId: content.payload.gameId,
-        ...sealOwnSnapshot(session, content),
+        ...sealOwnSnapshot(session.forKid(kidId), content),
       });
       deps.logActivity({ kidId, event: "snapshot_created", message: `Snapshot saved: ${title}` });
       return { title };
@@ -728,7 +728,7 @@ export function createGamePlaySession(
 
       // Share implies save: the kid keeps their own copy, marked with the
       // recipient so the parent view can list it under "Sent"…
-      const own = sealOwnSnapshot(session, content);
+      const own = sealOwnSnapshot(session.forKid(kidId), content);
       await createOwnSnapshot(deps.snapshots, {
         kidId,
         gameId: content.payload.gameId,

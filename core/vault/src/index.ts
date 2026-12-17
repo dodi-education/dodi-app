@@ -6,6 +6,7 @@ export * from "./types";
 export * from "./account-keys";
 export * from "./member-keys";
 export * from "./device-keystore";
+export * from "./data-keys";
 export * from "./session";
 export * from "./kid-crypto";
 export * from "./persona-crypto";

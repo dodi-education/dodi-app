@@ -18,7 +18,7 @@ describe("custom trick crypto", () => {
   const session = new VaultSession(generateVaultMasterKey());
 
   it("seals the whole record and opens it again", () => {
-    const sealed = sealCustomTrick(session, RECORD);
+    const sealed = sealCustomTrick(session.forKid("k1"), RECORD);
     expect(sealed.startsWith("enc:v1:")).toBe(true);
     expect(sealed).not.toContain("wing_L");
     expect(openCustomTrick(session, sealed)).toEqual(RECORD);
@@ -26,7 +26,7 @@ describe("custom trick crypto", () => {
 
   it("returns null for foreign keys or non-trick records", () => {
     const other = new VaultSession(generateVaultMasterKey());
-    expect(openCustomTrick(session, sealCustomTrick(other, RECORD))).toBeNull();
+    expect(openCustomTrick(session, sealCustomTrick(other.forKid("k1"), RECORD))).toBeNull();
     expect(openCustomTrick(session, session.encryptJson({ v: 2 }))).toBeNull();
   });
 });

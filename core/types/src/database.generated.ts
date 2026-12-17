@@ -360,6 +360,31 @@ export interface CustomTricks {
   trick_enc: string;
 }
 
+export interface DataKeyGrants {
+  account_id: string;
+  created_at: Generated<Timestamp>;
+  key_enc: string;
+  key_id: string;
+  kid_id: string;
+}
+
+export interface DataKeys {
+  account_id: string;
+  created_at: Generated<Timestamp>;
+  /**
+   * The label values sealed under this key carry (enc:v1:<id>:…).
+   */
+  id: string;
+  /**
+   * New values are sealed under the current key. A replaced one stays until nothing carries its label.
+   */
+  is_current: Generated<boolean>;
+  key_enc: string;
+  kid_id: string | null;
+  kind: "kid" | "persona";
+  persona_id: string | null;
+}
+
 export interface ErrorLogs {
   account_id: string | null;
   context: string;
@@ -925,6 +950,8 @@ export interface DB {
   character_assets: CharacterAssets;
   companions: Companions;
   custom_tricks: CustomTricks;
+  data_key_grants: DataKeyGrants;
+  data_keys: DataKeys;
   error_logs: ErrorLogs;
   feedback_message_images: FeedbackMessageImages;
   feedback_messages: FeedbackMessages;

@@ -262,7 +262,7 @@ async function runMemoryUpdate(
     const syncBody = {
       creates: newMemories.map(({ content, ...m }) => ({
         ...m,
-        content_enc: encryptContent(session, content),
+        content_enc: encryptContent(session.forKid(kidId), content),
       })),
       reinforces: reinforces.map((r) => ({
         memoryId: r.memoryId,
@@ -277,7 +277,7 @@ async function runMemoryUpdate(
       })),
       processedTranscripts: [...substantive.map((d) => d.transcript), ...trivial].map(readVersion),
       expectedMemoryVersion: kid.memory_version,
-      memoryDossierEnc: encryptKidFields(session, { memory: dossier }).memory,
+      memoryDossierEnc: encryptKidFields(session.forKid(kidId), { memory: dossier }).memory,
     };
 
     const syncRes = await api.request(`/api/kids/${kidId}/memory-sync`, {

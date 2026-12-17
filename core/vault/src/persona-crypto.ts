@@ -6,7 +6,7 @@
  * (is_system_default / no account_id) is a shared, built-in document with no
  * per-account key, so it stays plaintext — the server seeds and reads it.
  *
- * Both `name` and `soul` are sealed under the account VMK so the server stays
+ * Both `name` and `soul` are sealed under the persona's data key so the server stays
  * blind: a persona's label can itself leak (e.g. a child's name or a sensitive
  * context). `decryptField` passes legacy plaintext through unchanged, so any
  * account persona written before encryption keeps working until it is next
@@ -14,7 +14,7 @@
  */
 import type { Persona } from "@dodi/types/database";
 
-import type { VaultSession } from "./session";
+import type { FieldReader, PersonaVault } from "./data-keys";
 
 export function isEncryptablePersona(
   persona: Pick<Persona, "account_id" | "is_system_default">,
@@ -23,7 +23,7 @@ export function isEncryptablePersona(
 }
 
 /** Decrypt an account persona's `name`/`soul` for display or editing. */
-export function decryptPersona(session: VaultSession, persona: Persona): Persona {
+export function decryptPersona(session: FieldReader, persona: Persona): Persona {
   if (!isEncryptablePersona(persona)) return persona;
   return {
     ...persona,
@@ -43,7 +43,7 @@ export interface PersonaPersonalFields {
  * this only for account-owned personas — the system default stays plaintext.
  */
 export function encryptPersonaFields<T extends PersonaPersonalFields>(
-  session: VaultSession,
+  session: PersonaVault,
   fields: T,
 ): T {
   const out: T = { ...fields };

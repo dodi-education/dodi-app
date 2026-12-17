@@ -22,6 +22,7 @@ import { createCustomTricksStore, type CustomTricksStore } from "./custom-tricks
 import { createCharacterAssetStore, type CharacterAssetStore } from "./character-asset-store";
 import { createAssetPublicationStore, type AssetPublicationStore } from "./character-asset-publication";
 import { createDiscoverAssetStore, type DiscoverAssetStore } from "./discover-character-assets";
+import { type KeyConversion, createKeyConversion, watchKeyConversion } from "./key-conversion";
 import { createKidStore, type KidStore } from "./kid-store";
 import { createModelCatalogStore, type ModelCatalogStore } from "./model-catalog-store";
 import type { ClientPlatform } from "./platform";
@@ -68,6 +69,8 @@ export interface ClientState {
   captcha: CaptchaStore;
   /** This device's identity (its vault wraps are made to it). */
   deviceKeystore: DeviceKeystore;
+  /** Moves data under each kid's and persona's own key; replaces a lost device's keys. */
+  keyConversion: KeyConversion;
   /**
    * Forget the family in use: lock the vault, drop every decrypted cache and
    * wipe the offline cache. Before signing out, and when this device moves to
@@ -111,6 +114,9 @@ export function createClientState(platform: ClientPlatform): ClientState {
   const kids = createKidStore(dataDeps);
   const games = createGameStore(dataDeps);
   const dodiAIBilling = createDodiAIBillingStore(dodiAI);
+  // Every kid and persona gets its own key; existing data moves under it.
+  const keyConversion = createKeyConversion({ api, vault, kids, connectivity });
+  watchKeyConversion(vault, keyConversion);
   const customTricks = createCustomTricksStore({ api, vault });
   const assetPublications = createAssetPublicationStore({ api, account, characterAssets });
   const discoverAssets = createDiscoverAssetStore({ api, characterAssets });
@@ -164,6 +170,7 @@ export function createClientState(platform: ClientPlatform): ClientState {
     discoverAssets,
     captcha: createCaptchaStore(api),
     deviceKeystore: platform.deviceKeystore,
+    keyConversion,
     dropFamilyData,
   };
 }

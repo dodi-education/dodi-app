@@ -43,7 +43,7 @@ describe("custom tricks store", () => {
     const { vault, session } = unlockedVault();
     const api = routedApi({
       "/api/companions/c1/custom-tricks": json([
-        { id: "t1", trick_enc: sealCustomTrick(session, RECORD) },
+        { id: "t1", trick_enc: sealCustomTrick(session.forKid("k1"), RECORD) },
         { id: "t2", trick_enc: "enc:v1:garbage" },
       ]),
     });
@@ -62,7 +62,7 @@ describe("custom tricks store", () => {
       "DELETE /api/companions/c1/custom-tricks/t9": json({}),
     });
     const store = createCustomTricksStore({ api, vault });
-    const saved = await store.getState().save("c1", RECORD);
+    const saved = await store.getState().save("k1", "c1", RECORD);
     const sealed = bodyOf(api, "/api/companions/c1/custom-tricks").trick_enc as string;
     expect(session.decryptJson(sealed)).toEqual(RECORD);
     expect(store.getState().byCompanion.c1).toEqual([saved]);

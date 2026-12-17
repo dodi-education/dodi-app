@@ -150,7 +150,7 @@ export function updateKidLook(deps: KidLookDeps, kid: Kid, partial: Partial<Avat
 
   const session = deps.vault.getState().session;
   if (!session) return false;
-  const enc = encryptKidFields(session, { avatar_config: cfgJson });
+  const enc = encryptKidFields(session.forKid(kid.id), { avatar_config: cfgJson });
   void deps.api
     .request(`/api/kids/${kid.id}`, {
       method: "PATCH",

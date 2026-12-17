@@ -9,7 +9,7 @@ import { PageActions, Section } from "@/components/parent/section";
 import { Icon } from "@/components/shared/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { dodi } from "@/lib/api";
+import { parentFlowDeps } from "@/lib/parent-flow-deps";
 import { cn } from "@/lib/utils";
 import { personaAvatar } from "@dodi/ui-recipes";
 import { loadPersonas, personaSummary } from "@dodi/client-state/personas";
@@ -26,7 +26,7 @@ export function PersonaList() {
     if (!session) return;
     let cancelled = false;
     // Account personas arrive as ciphertext; decrypted for display ([] on failure).
-    void loadPersonas(dodi, session).then((list) => {
+    void loadPersonas(parentFlowDeps()).then((list) => {
       if (!cancelled) setPersonas(list);
     });
     return () => {

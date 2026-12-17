@@ -1,5 +1,6 @@
 "use client";
 
+import { parentFlowDeps } from "@/lib/parent-flow-deps";
 import { dodi } from "@/lib/api";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -63,7 +64,7 @@ export default function ActivitiesPage() {
   // their names for the filter labels (the system default passes through).
   useEffect(() => {
     if (!session) return;
-    void loadPersonaOptions(dodi, session).then(setPersonas);
+    void loadPersonaOptions(parentFlowDeps()).then(setPersonas);
   }, [session]);
 
   const fetchRows = useCallback(

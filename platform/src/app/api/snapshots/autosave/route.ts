@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 
-import { serverErrorResponse } from "@/lib/error-logs";
+import { keyOutdatedResponse, serverErrorResponse } from "@/lib/error-logs";
 import { requireAuth } from "@/lib/resolve-auth";
 import { serviceDb } from "@/lib/db";
 import {
@@ -82,6 +82,8 @@ export async function PUT(request: Request): Promise<NextResponse> {
     });
     return NextResponse.json(saved);
   } catch (error) {
+    const outdated = keyOutdatedResponse(error);
+    if (outdated) return outdated;
     const message =
       error instanceof Error ? error.message : "Failed to save autosave";
     return NextResponse.json({ error: message }, { status: 400 });

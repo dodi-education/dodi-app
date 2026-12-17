@@ -12,6 +12,8 @@ export interface PlatformApi {
   request(path: string, init?: RequestInit): Promise<Response>;
   getVaultKeys(): Promise<StoredVaultKeys | null>;
   putVaultKeys(keys: StoredVaultKeys, opts?: { npub?: string }): Promise<void>;
+  /** Called when a save was refused because a kid or persona has a newer key (409 KEY_OUTDATED). */
+  onKeyOutdated?: (listener: () => void) => void;
 }
 
 /**
@@ -24,6 +26,9 @@ export interface OfflineCache {
   readVaultKeys<T>(): Promise<T | null>;
   writeKidRows(rows: unknown[]): Promise<void>;
   readKidRows<T>(): Promise<T[] | null>;
+  /** The family's data keys, sealed under its vault key. */
+  writeDataKeys(keys: unknown[]): Promise<void>;
+  readDataKeys<T>(): Promise<T[] | null>;
   writeGameRows(kidId: string, rows: unknown[]): Promise<void>;
   readGameRows<T>(kidId: string): Promise<T[] | null>;
   /** Wipe everything cached (sign-out, another family on this device). */

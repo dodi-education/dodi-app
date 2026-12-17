@@ -5,10 +5,9 @@
  * is never written into the plaintext `message`.
  */
 import type { Activity } from "@dodi/types/database";
-import type { VaultSession } from "@dodi/vault";
 
 import type { PlatformApi } from "./platform";
-import { loadPersonas } from "./personas";
+import { loadPersonas, type PersonaDeps } from "./personas";
 
 /** Non-memory kid activity kinds only (memory lives on the kid memory page). */
 export const ACTIVITY_EVENT_TYPES = [
@@ -89,10 +88,9 @@ export async function loadActivities(
 
 /** The persona filter's options (account persona names decrypted). */
 export async function loadPersonaOptions(
-  api: PlatformApi,
-  session: VaultSession,
+  deps: Pick<PersonaDeps, "api" | "vault">,
 ): Promise<{ id: string; name: string }[]> {
-  const personas = await loadPersonas(api, session);
+  const personas = await loadPersonas(deps);
   return personas.map((p) => ({ id: p.id, name: p.name }));
 }
 

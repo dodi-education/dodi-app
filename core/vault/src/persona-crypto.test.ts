@@ -35,7 +35,7 @@ describe("persona field crypto", () => {
   });
 
   it("encrypts both name and soul to opaque enc:v1: strings", () => {
-    const enc = encryptPersonaFields(session, {
+    const enc = encryptPersonaFields(session.forPersona("p1"), {
       name: "Tutor for Lily",
       soul: "# Soul\n\n- secret context",
     });
@@ -44,7 +44,7 @@ describe("persona field crypto", () => {
   });
 
   it("round-trips an account persona through a stored row", () => {
-    const enc = encryptPersonaFields(session, {
+    const enc = encryptPersonaFields(session.forPersona("p1"), {
       name: "Tutor for Lily 🦕",
       soul: "# Soul\n\n- Loves dinosaurs",
     });
@@ -76,7 +76,7 @@ describe("persona field crypto", () => {
 
   it("skips absent fields on partial updates", () => {
     const fields: PersonaPersonalFields = { name: "Renamed" };
-    const enc = encryptPersonaFields(session, fields);
+    const enc = encryptPersonaFields(session.forPersona("p1"), fields);
     expect(enc.name?.startsWith("enc:v1:")).toBe(true);
     expect(enc.soul).toBeUndefined();
   });

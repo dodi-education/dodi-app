@@ -43,11 +43,11 @@ export function bodyOf(api: RoutedApi, path: string, n = 0): Record<string, unkn
 
 export function unlockedVault(): { vault: VaultStore; session: VaultSession } {
   const session = new VaultSession(new Uint8Array(32).fill(7));
-  return { vault: createStore(() => ({ session }) as unknown as VaultState) as VaultStore, session };
+  return { vault: createStore(() => ({ session, areDataKeysEnabled: false, refreshDataKeys: async () => {} }) as unknown as VaultState) as VaultStore, session };
 }
 
 export function lockedVault(): VaultStore {
-  return createStore(() => ({ session: null }) as unknown as VaultState) as VaultStore;
+  return createStore(() => ({ session: null, status: "locked" }) as unknown as VaultState) as VaultStore;
 }
 
 type Spy = ReturnType<typeof vi.fn>;

@@ -17,6 +17,8 @@ const { sealedRef, saveVaultKeysMock, fetchVaultKeysMock, requestMock, offlineCa
     offlineCacheMock: {
       writeVaultKeys: vi.fn(async () => {}),
       readVaultKeys: vi.fn(async (): Promise<unknown> => null),
+      writeDataKeys: vi.fn(async () => {}),
+      readDataKeys: vi.fn(async (): Promise<unknown> => null),
     },
   }));
 
@@ -27,6 +29,11 @@ vi.mock("@dodi/vault", () => ({
   VaultSession: class {
     constructor(public vmk: Uint8Array) {}
     lock() {}
+    loaded: unknown[] = [];
+    loadDataKeys(rows: unknown[]) {
+      this.loaded.push(...rows);
+      return { rejected: [] };
+    }
     wrapForMember(pk: string) {
       return { wrappedFor: pk };
     }
@@ -58,6 +65,7 @@ vi.mock("@dodi/crypto", () => ({
   toBase64Url: vi.fn(() => "b64url"),
   deriveVaultMasterKeyFromNsec: vi.fn(() => new Uint8Array([7, 7, 7])),
   nsecToNpubHex: vi.fn(() => "ab".repeat(32)),
+  randomUuid: vi.fn(() => "uuid"),
 }));
 
 import { MemberVaultError } from "@dodi/protocol/client";
@@ -485,5 +493,74 @@ describe("vault-store for family members", () => {
     requestMock.mockResolvedValue(json({ ...unlockKeys(), memberWrap: null }));
     await expect(store.getState().unlockSilently()).resolves.toBe(false);
     expect(store.getState().status).toBe("locked");
+  });
+});
+
+describe("the kids' and personas' keys", () => {
+  const rows = [{ id: "kid-aaaaaaaa", kind: "kid", subject_id: "mia", key_enc: "x", is_current: true }];
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const loadedOf = () => (store.getState().session as unknown as { loaded: unknown[] }).loaded;
+
+  beforeEach(() => {
+    fetchVaultKeysMock.mockResolvedValue({ deviceWraps: [{ deviceId: "dev-1" }] });
+    vi.mocked(unlockVaultWithDevice).mockReturnValue(new Uint8Array([1]));
+    offlineCacheMock.readDataKeys.mockResolvedValue(null);
+    offlineCacheMock.writeDataKeys.mockClear();
+  });
+
+  it("are loaded before anyone sees the session, and kept for offline use", async () => {
+    requestMock.mockImplementation(async () => answer({ keys: rows, is_enabled: true }));
+    const seen: unknown[][] = [];
+    store.subscribe((s) => {
+      if (s.session) seen.push(loadedOf().slice());
+    });
+    expect(await store.getState().unlockSilently()).toBe(true);
+    expect(seen[0]).toEqual(rows);
+    expect(store.getState().areDataKeysEnabled).toBe(true);
+    await vi.waitFor(() => expect(offlineCacheMock.writeDataKeys).toHaveBeenCalledWith(rows));
+  });
+
+  it("keeps a key the family replaced in the offline copy, as an old one", async () => {
+    const old = { ...rows[0], id: "kid-bbbbbbbb" };
+    offlineCacheMock.readDataKeys.mockResolvedValue([old]);
+    requestMock.mockImplementation(async () => answer({ keys: rows, is_enabled: true }));
+    await store.getState().unlockSilently();
+    await vi.waitFor(() =>
+      expect(offlineCacheMock.writeDataKeys).toHaveBeenCalledWith([{ ...old, is_current: false }, ...rows]),
+    );
+  });
+
+  it("come from the offline copy without a connection; the vault opens either way", async () => {
+    requestMock.mockRejectedValue(new TypeError("offline"));
+    offlineCacheMock.readDataKeys.mockResolvedValue(rows);
+    expect(await store.getState().unlockSilently()).toBe(true);
+    expect(loadedOf()).toEqual(rows);
+    expect(store.getState().areDataKeysEnabled).toBe(false);
+  });
+
+  it("do not bring a session back that was locked while they loaded", async () => {
+    let finish!: (res: Response) => void;
+    requestMock.mockImplementation(() => new Promise<Response>((resolve) => (finish = resolve)));
+    const unlocking = store.getState().unlockSilently();
+    await vi.waitFor(() => expect(requestMock).toHaveBeenCalled());
+    store.getState().lock();
+    finish(answer({ keys: rows, is_enabled: true }));
+    expect(await unlocking).toBe(false);
+    expect(store.getState()).toMatchObject({ session: null, status: "locked" });
+  });
+
+  it("are loaded again, once at a time, when a value names one that is missing", async () => {
+    requestMock.mockImplementation(async () => answer({ keys: [], is_enabled: true }));
+    await store.getState().unlockSilently();
+    const session = store.getState().session as unknown as { onUnknownKey: (id: string) => void };
+    requestMock.mockClear();
+    session.onUnknownKey("kid-aaaaaaaa");
+    session.onUnknownKey("kid-aaaaaaaa");
+    session.onUnknownKey("kid-cccccccc");
+    await store.getState().refreshDataKeys();
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    // Still unknown: not asked for again right away.
+    session.onUnknownKey("kid-aaaaaaaa");
+    expect(requestMock).toHaveBeenCalledTimes(1);
   });
 });

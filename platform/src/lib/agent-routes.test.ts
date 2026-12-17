@@ -31,6 +31,7 @@ const AGENT_ROUTES: Record<string, string[]> = {
   "kids/[id]/dossier/route.ts": ["kids:memory"],
   "kids/route.ts": ["any"],
   "usage/route.ts": ["studio"],
+  "vault/data-keys/route.ts": ["any"],
   "vault/keys/route.ts": ["any"],
   "whoami/route.ts": ["any"],
 };

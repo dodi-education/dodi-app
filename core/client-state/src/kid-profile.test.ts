@@ -106,7 +106,7 @@ describe("kid profile", () => {
     // The kid already has friend keys; one friend (as requester) gets both cards.
     const myKeys = generateKidFriendKeys();
     const friendKeys = generateKidFriendKeys();
-    const kid = { ...KID, friend_secret_keys: wrapKidSecretKeys(session, myKeys) } as Kid;
+    const kid = { ...KID, friend_secret_keys: wrapKidSecretKeys(session.forKid("k1"), myKeys) } as Kid;
     const api = routedApi({
       "/api/kids/k1": json({}),
       "/api/friends/card-targets?kidId=k1": json([

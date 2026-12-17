@@ -66,7 +66,7 @@ export async function ensureFriendKeys(
   }
   const keys = generateKidFriendKeys();
   const published = publishedFriendKeys(keys);
-  const sealedSecretKeys = wrapKidSecretKeys(session, keys);
+  const sealedSecretKeys = wrapKidSecretKeys(session.forKid(kid.id), keys);
   await friendsRequest(api, `/api/kids/${kid.id}/friend-keys`, {
     method: "POST",
     body: JSON.stringify({

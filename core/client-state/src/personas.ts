@@ -9,8 +9,8 @@
  */
 import type { Persona } from "@dodi/types/database";
 import { decryptPersona, encryptPersonaFields } from "@dodi/vault/persona-crypto";
-import type { VaultSession } from "@dodi/vault";
 
+import { openWithKeys, prepareNewSubject } from "./data-key-ring";
 import { FlowError, jsonInit, serverErrorOf } from "./flow-error";
 import type { KidStore } from "./kid-store";
 import type { PlatformApi } from "./platform";
@@ -30,13 +30,17 @@ export const PERSONA_NAME_MAX_LENGTH = 100;
  * The account's personas, DECRYPTED for display (the system default passes
  * through). [] when the request fails.
  */
-export async function loadPersonas(api: PlatformApi, session: VaultSession): Promise<Persona[]> {
+export async function loadPersonas(
+  deps: Pick<PersonaDeps, "api" | "vault">,
+): Promise<Persona[]> {
   try {
-    const res = await api.request("/api/personas");
+    const res = await deps.api.request("/api/personas");
     if (!res.ok) return [];
     const rows = (await res.json()) as unknown;
     if (!Array.isArray(rows)) return [];
-    return (rows as Persona[]).map((p) => decryptPersona(session, p));
+    return await openWithKeys(deps.vault, (session) =>
+      (rows as Persona[]).map((p) => decryptPersona(session, p)),
+    );
   } catch {
     return [];
   }
@@ -96,15 +100,23 @@ export function cloneNameOf(name: string): string {
   return `${name} (Copy)`;
 }
 
-function sealedFields(
-  vault: VaultStore,
+function assertSoulLength(soul: string): void {
+  if (soul.length > MAX_SOUL_LENGTH) throw new FlowError("too_long");
+}
+
+/** Seal `name` and `soul` under a new persona's own key and store both. */
+async function postPersona(
+  deps: PersonaDeps,
   fields: { name: string; soul: string },
-): { name: string; soul: string } {
-  if (fields.soul.length > MAX_SOUL_LENGTH) throw new FlowError("too_long");
-  const session = vault.getState().session;
-  if (!session) throw new FlowError("vault_locked");
-  // Seal `name` and `soul` under the account VMK before they leave the device.
-  return encryptPersonaFields(session, fields);
+): Promise<void> {
+  const subject = prepareNewSubject(deps.vault.getState(), "persona");
+  if (!subject) throw new FlowError("vault_locked");
+  const res = await deps.api.request(
+    "/api/personas",
+    jsonInit("POST", { ...subject.body, ...encryptPersonaFields(subject.vault, fields) }),
+  );
+  if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
+  subject.adopt();
 }
 
 /**
@@ -115,9 +127,8 @@ export async function createPersona(
   deps: PersonaDeps,
   fields: { name: string; soul: string },
 ): Promise<void> {
-  const body = sealedFields(deps.vault, fields);
-  const res = await deps.api.request("/api/personas", jsonInit("POST", body));
-  if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
+  assertSoulLength(fields.soul);
+  await postPersona(deps, fields);
 }
 
 /** Save an account persona's name and soul; kid rows embed the name, so they refetch. */
@@ -126,7 +137,10 @@ export async function updatePersona(
   id: string,
   fields: { name: string; soul: string },
 ): Promise<void> {
-  const body = sealedFields(deps.vault, fields);
+  assertSoulLength(fields.soul);
+  const session = deps.vault.getState().session;
+  if (!session) throw new FlowError("vault_locked");
+  const body = encryptPersonaFields(session.forPersona(id), fields);
   const res = await deps.api.request(`/api/personas/${id}`, jsonInit("PATCH", body));
   if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
   deps.kids.getState().invalidate();
@@ -134,17 +148,14 @@ export async function updatePersona(
 
 /**
  * Clone a persona (the plaintext default, or a decrypted custom one) into a
- * new account-owned persona sealed under this account's VMK. Unlike a typed
+ * new account-owned persona with a key of its own. Unlike a typed
  * soul, the source is not length-checked (the web never did).
  */
 export async function clonePersona(
   deps: PersonaDeps,
   fields: { name: string; soul: string },
 ): Promise<void> {
-  const session = deps.vault.getState().session;
-  if (!session) throw new FlowError("vault_locked");
-  const res = await deps.api.request("/api/personas", jsonInit("POST", encryptPersonaFields(session, fields)));
-  if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
+  await postPersona(deps, fields);
 }
 
 /** Delete an account persona; referencing kids fall back to the default (FK SET NULL). */

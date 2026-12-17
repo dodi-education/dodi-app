@@ -3,6 +3,8 @@ import { z } from "zod/v4";
 
 import type { CompanionError } from "@/services/companions";
 
+import { DataKeyIdSchema, SealedKeySchema } from "./data-key-api";
+
 /**
  * Writable companion fields. name_enc / look_enc are opaque client-sealed
  * enc:v1 strings (or NULL for the catalog defaults); the server never reads
@@ -12,6 +14,11 @@ export const CompanionFieldsSchema = z.object({
   persona_id: z.string().uuid().nullable().optional(),
   name_enc: z.string().max(600).nullable().optional(),
   look_enc: z.string().max(6000).nullable().optional(),
+  // With persona_id: the persona's key sealed under the kid's (see data-keys).
+  persona_grant: z
+    .object({ key_id: DataKeyIdSchema, key_enc: SealedKeySchema })
+    .nullable()
+    .optional(),
 });
 
 const STATUS: Record<CompanionError["code"], number> = {

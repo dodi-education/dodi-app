@@ -151,6 +151,6 @@ export async function importSnapshot(
     // The soft game reference never crosses accounts; the payload is
     // self-contained, so the snapshot plays without the source game.
     gameId: null,
-    ...sealOwnSnapshot(session, { info: parsed.info, payload: parsed.payload }),
+    ...sealOwnSnapshot(session.forKid(kidId), { info: parsed.info, payload: parsed.payload }),
   });
 }

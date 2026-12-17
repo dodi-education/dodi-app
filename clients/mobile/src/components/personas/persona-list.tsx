@@ -6,7 +6,7 @@ import { loadPersonas, personaSummary } from "@dodi/client-state/personas";
 import type { Persona } from "@dodi/types/database";
 import { personaAvatar } from "@dodi/ui-recipes";
 
-import { api } from "@/adapters/platform";
+import { parentFlowDeps } from "@/lib/parent-flow-deps";
 import { Row, RowMain, RowMeta, RowTitle, RowTitleText } from "@/components/parent/rows";
 import { PageActions, Section } from "@/components/parent/section";
 import { Badge, Button, Icon } from "@/components/ui";
@@ -28,7 +28,7 @@ export function PersonaList() {
     if (!session) return;
     let isCancelled = false;
     // Account personas arrive as ciphertext; decrypted for display ([] on failure).
-    void loadPersonas(api, session).then((list) => {
+    void loadPersonas(parentFlowDeps()).then((list) => {
       if (!isCancelled) setPersonas(list);
     });
     return () => {
@@ -38,7 +38,7 @@ export function PersonaList() {
 
   // Pull to refresh: the personas past any cache.
   useRefreshOnPull("personas", async () => {
-    if (session) setPersonas(await loadPersonas(api, session));
+    if (session) setPersonas(await loadPersonas(parentFlowDeps()));
   });
 
   return (

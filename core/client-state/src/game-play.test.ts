@@ -121,6 +121,7 @@ function setup(overrides: Partial<GamePlayInfo> = {}, extra: { rewards?: GameRew
           ensureFriendKeys: vi.fn(),
           listFriends: vi.fn(async () => []),
         },
+        getSession: () => vault.getState().session,
       },
       playSync,
       logActivity,
@@ -289,7 +290,7 @@ describe("autosave", () => {
         senderKidId: null,
         senderSignPublicKey: null,
         sharedWithKidId: null,
-        ...sealOwnSnapshot(session, content),
+        ...sealOwnSnapshot(session.forKid("k1"), content),
       },
     }));
     await expect(playSession.loadAutosave(session)).resolves.toEqual({ level: 5 });

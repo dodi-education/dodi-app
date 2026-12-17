@@ -42,8 +42,8 @@ describe("own snapshots (VMK-sealed)", () => {
   it("round-trips info and payload as enc:v1: blobs", () => {
     const session = new VaultSession(generateVaultMasterKey());
 
-    const infoBlob = sealOwnSnapshotInfo(session, info);
-    const payloadBlob = sealOwnSnapshotPayload(session, payload);
+    const infoBlob = sealOwnSnapshotInfo(session.forKid("k1"), info);
+    const payloadBlob = sealOwnSnapshotPayload(session.forKid("k1"), payload);
     expect(infoBlob.startsWith("enc:v1:")).toBe(true);
     expect(payloadBlob.startsWith("enc:v1:")).toBe(true);
     // The plaintext title must never appear in the stored blobs.
@@ -57,7 +57,7 @@ describe("own snapshots (VMK-sealed)", () => {
   it("cannot be opened under a different VMK", () => {
     const session = new VaultSession(generateVaultMasterKey());
     const other = new VaultSession(generateVaultMasterKey());
-    const blob = sealOwnSnapshotInfo(session, info);
+    const blob = sealOwnSnapshotInfo(session.forKid("k1"), info);
     expect(() => openOwnSnapshotInfo(other, blob)).toThrow();
   });
 });
@@ -150,13 +150,13 @@ describe("content validation", () => {
       ...payload,
       savedState: { blob: "x".repeat(SNAPSHOT_SAVED_STATE_MAX_CHARS + 1) },
     };
-    expect(() => sealOwnSnapshotPayload(session, huge)).toThrow(/size limit/);
+    expect(() => sealOwnSnapshotPayload(session.forKid("k1"), huge)).toThrow(/size limit/);
   });
 
   it("rejects a non-image thumbnail", () => {
     const session = new VaultSession(generateVaultMasterKey());
     const bad = { ...info, thumbnail: "javascript:alert(1)" };
-    expect(() => sealOwnSnapshotInfo(session, bad)).toThrow();
+    expect(() => sealOwnSnapshotInfo(session.forKid("k1"), bad)).toThrow();
   });
 
   it("estimates payload bytes", () => {

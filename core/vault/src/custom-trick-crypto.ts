@@ -5,7 +5,7 @@
  */
 import type { Json } from "@dodi/types/database";
 
-import type { VaultSession } from "./session";
+import { type FieldReader, type KidVault, rethrowUnknownKey } from "./data-keys";
 
 /** The sealed record, as stored. `script` is a motion script (@dodi/character). */
 export interface CustomTrickRecord {
@@ -20,16 +20,17 @@ export interface CustomTrickRecord {
   script: Json;
 }
 
-export function sealCustomTrick(session: VaultSession, record: CustomTrickRecord): string {
+export function sealCustomTrick(session: KidVault, record: CustomTrickRecord): string {
   return session.encryptJson(record as unknown as Json);
 }
 
 /** Opens a sealed trick; null when it doesn't open or isn't a trick record. */
-export function openCustomTrick(session: VaultSession, trickEnc: string): CustomTrickRecord | null {
+export function openCustomTrick(session: FieldReader, trickEnc: string): CustomTrickRecord | null {
   let raw: unknown;
   try {
     raw = session.decryptJson<unknown>(trickEnc);
-  } catch {
+  } catch (error) {
+    rethrowUnknownKey(error);
     return null;
   }
   if (typeof raw !== "object" || raw === null) return null;

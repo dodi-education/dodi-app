@@ -81,15 +81,24 @@ export interface NewCompanionForm {
   personaId: string | null;
 }
 
+/** The persona choice as sent: along with its key for the kid's own devices. */
+function personaFields(session: VaultSession, kidId: string, personaId: string | null): object {
+  const grant = personaId ? session.grantPersonaKey(personaId, kidId) : null;
+  return {
+    persona_id: personaId,
+    ...(grant ? { persona_grant: { key_id: grant.key_id, key_enc: grant.key_enc } } : {}),
+  };
+}
+
 /** Adds a companion (stock avatar and look) to a kid. */
 export async function createCompanion(deps: CompanionDeps, kidId: string, form: NewCompanionForm): Promise<void> {
   const session = sessionOrThrow(deps.vault);
   const name = form.name.trim();
   if (name.length > COMPANION_NAME_MAX_LENGTH) throw new FlowError("too_long");
-  const sealed = encryptCompanionFields(session, name ? { name } : {});
+  const sealed = encryptCompanionFields(session.forKid(kidId), name ? { name } : {});
   const res = await deps.api.request(
     `/api/kids/${kidId}/companions`,
-    jsonInit("POST", { persona_id: form.personaId, ...sealed }),
+    jsonInit("POST", { ...personaFields(session, kidId, form.personaId), ...sealed }),
   );
   if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
   deps.kids.getState().invalidate();
@@ -133,7 +142,7 @@ export async function renameCompanion(
   const trimmed = name.trim();
   if (trimmed.length > COMPANION_NAME_MAX_LENGTH) throw new FlowError("too_long");
   const fields: CompanionPersonalFields = { name: trimmed || null };
-  const sealed = encryptCompanionFields(session, fields);
+  const sealed = encryptCompanionFields(session.forKid(kidId), fields);
   await patchCompanion(deps, kidId, companionId, sealed, { ...sealed, name: trimmed || null });
 }
 
@@ -146,7 +155,7 @@ export async function saveCompanionLook(
 ): Promise<void> {
   const session = sessionOrThrow(deps.vault);
   const clean = sanitizeLook(look);
-  const sealed = encryptCompanionFields(session, { look: clean as unknown as Json });
+  const sealed = encryptCompanionFields(session.forKid(kidId), { look: clean as unknown as Json });
   await patchCompanion(deps, kidId, companionId, sealed, { ...sealed, look: clean as unknown as Json });
 }
 
@@ -162,7 +171,7 @@ export async function setCompanionPersona(
   personas: Persona[],
 ): Promise<void> {
   const picked = personaId ? (personas.find((p) => p.id === personaId) ?? null) : null;
-  await patchCompanion(deps, kidId, companionId, { persona_id: personaId }, {
+  await patchCompanion(deps, kidId, companionId, personaFields(sessionOrThrow(deps.vault), kidId, personaId), {
     persona_id: personaId,
     persona: slimPersona(picked),
   });

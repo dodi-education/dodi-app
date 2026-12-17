@@ -5,7 +5,7 @@
  * Every snapshot is stored as TWO sealed blobs: a light `info` blob (title,
  * game title, thumbnail — decrypted to render the collection) and a heavy
  * `payload` blob (game code + metadata + save state — fetched on open). A
- * kid's OWN snapshots are sealed under the account Vault Master Key
+ * kid's OWN snapshots are sealed under the kid's data key
  * (`enc:v1:`); a SHARED copy is sealed to the recipient kid's friend KEM
  * public key and signed by the sender kid — exactly the friend-card envelope
  * (`./envelope`). The server stores the opaque blobs and only gates delivery
@@ -20,7 +20,7 @@ import type {
   SnapshotInfoV1,
   SnapshotPayloadV1,
 } from "@dodi/types/games";
-import { VaultSession } from "@dodi/vault";
+import type { FieldReader, KidVault } from "@dodi/vault";
 import { z } from "zod/v4";
 
 import {
@@ -93,24 +93,24 @@ export function estimateSnapshotPayloadBytes(payload: SnapshotPayloadV1): number
   return new TextEncoder().encode(JSON.stringify(payload)).length;
 }
 
-// ── Own snapshots: sealed under the account VMK ────────────────────────────
+// ── Own snapshots: sealed under the kid's data key ─────────────────────────
 
 export function sealOwnSnapshotInfo(
-  session: VaultSession,
+  session: KidVault,
   info: SnapshotInfoV1,
 ): string {
   return session.encryptJson(parseInfo(info));
 }
 
 export function sealOwnSnapshotPayload(
-  session: VaultSession,
+  session: KidVault,
   payload: SnapshotPayloadV1,
 ): string {
   return session.encryptJson(parsePayload(payload));
 }
 
 export function openOwnSnapshotInfo(
-  session: VaultSession,
+  session: FieldReader,
   blob: string,
 ): SnapshotInfoV1 {
   const value = session.decryptJson<unknown>(blob);
@@ -119,7 +119,7 @@ export function openOwnSnapshotInfo(
 }
 
 export function openOwnSnapshotPayload(
-  session: VaultSession,
+  session: FieldReader,
   blob: string,
 ): SnapshotPayloadV1 {
   const value = session.decryptJson<unknown>(blob);

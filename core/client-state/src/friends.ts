@@ -229,7 +229,7 @@ export async function sendFriendRequest(
   const { preview, full } = buildFriendCards(kid);
   const previewCard = JSON.stringify(sealFriendCard(target.kemPublicKey, preview, keys.sign));
   const fullCard = JSON.stringify(sealFriendCard(target.kemPublicKey, full, keys.sign));
-  // The nickname is the requester's own: sealed under their VMK, never shared.
+  // The nickname is the requester's own: sealed under their own key, never shared.
   await friendsRequest(api, "/api/friends/request", {
     method: "POST",
     body: JSON.stringify({
@@ -237,7 +237,7 @@ export async function sendFriendRequest(
       targetKidId: target.kidId,
       previewCard,
       fullCard,
-      nickname: session.encryptField(nickname.trim()),
+      nickname: session.forKid(kid.id).encryptField(nickname.trim()),
     }),
   });
   logKidActivity(api, {

@@ -5,6 +5,8 @@ import type { Database, Kid, KidInsert, KidUpdate } from "@dodi/types/database";
 
 import type { Db } from "@/lib/db";
 
+import { createDataKey, type NewDataKey } from "./data-keys";
+
 type KidsBuilder = ExpressionBuilder<Database, "kids">;
 
 /** Slim persona projection: no heavy `soul` doc (AI flows load it on demand). */
@@ -103,15 +105,21 @@ export async function getKid(db: Db, kidId: string): Promise<Kid | null> {
 /**
  * Inserts the kid with its default companion (stock avatar and name, system
  * default persona) and makes that companion active. The server cannot seal, so
- * name_enc / look_enc stay NULL ("catalog defaults").
+ * name_enc / look_enc stay NULL ("catalog defaults"). With `dataKey`, the kid
+ * gets its own key along with it (its fields arrive sealed under it).
  */
-export async function createKid(db: Db, kid: KidInsert): Promise<Kid> {
+export async function createKid(
+  db: Db,
+  kid: KidInsert,
+  dataKey?: NewDataKey,
+): Promise<Kid> {
   const run = async (trx: Db): Promise<string> => {
     const { id } = await trx
       .insertInto("kids")
       .values(kid)
       .returning("id")
       .executeTakeFirstOrThrow();
+    if (dataKey) await createDataKey(trx, kid.account_id, "kid", id, dataKey);
     const companion = await trx
       .insertInto("companions")
       .values({ account_id: kid.account_id, kid_id: id })

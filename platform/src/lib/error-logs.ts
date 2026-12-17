@@ -19,6 +19,8 @@ import { createLogger } from "@/logger";
 import { serviceDb } from "@/lib/db";
 import { isErrorLogTypeEnabled, recordErrorLog } from "@/services/error-logs";
 
+import { isKeyOutdatedError } from "./db-errors";
+
 const log = createLogger("server-error");
 
 export interface LogServerErrorOptions {
@@ -83,6 +85,19 @@ export interface ServerErrorResponseOptions extends LogServerErrorOptions {
 }
 
 /**
+ * 409 KEY_OUTDATED when the database refused a value sealed under another key
+ * than the kid's or persona's current one; null for any other error. The client
+ * reloads its keys; nothing was written. Not a server fault, so not logged.
+ */
+export function keyOutdatedResponse(error: unknown): NextResponse | null {
+  if (!isKeyOutdatedError(error)) return null;
+  return NextResponse.json(
+    { error: "This was sealed with an outdated key, please try again", code: "KEY_OUTDATED" },
+    { status: 409 },
+  );
+}
+
+/**
  * Log the error and build the route's error response. Response bodies match
  * what the hand-rolled catch blocks returned before the sweep.
  */
@@ -92,6 +107,8 @@ export function serverErrorResponse(
   scope: string,
   opts: ServerErrorResponseOptions = {},
 ): NextResponse {
+  const outdated = keyOutdatedResponse(error);
+  if (outdated) return outdated;
   const status = opts.status ?? 500;
   logServerError(scope, error, { ...opts, httpStatus: status });
   const message =

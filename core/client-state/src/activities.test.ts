@@ -49,10 +49,10 @@ describe("activities", () => {
   });
 
   it("decrypts the persona filter options", async () => {
-    const { session } = unlockedVault();
-    const sealed = { id: "p1", account_id: "a", is_system_default: false, ...encryptPersonaFields(session, { name: "Coach", soul: "x" }) };
+    const { vault, session } = unlockedVault();
+    const sealed = { id: "p1", account_id: "a", is_system_default: false, ...encryptPersonaFields(session.forPersona("p1"), { name: "Coach", soul: "x" }) };
     const api = routedApi({ "/api/personas": json([sealed]) });
-    await expect(loadPersonaOptions(api, session)).resolves.toEqual([{ id: "p1", name: "Coach" }]);
+    await expect(loadPersonaOptions({ api, vault })).resolves.toEqual([{ id: "p1", name: "Coach" }]);
   });
 });
 

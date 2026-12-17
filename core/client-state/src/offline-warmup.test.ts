@@ -33,6 +33,7 @@ function setup(opts: { isOnline?: boolean } = {}) {
     connectivity,
     offline,
     friends: { ensureFriendKeys: vi.fn(), listFriends: vi.fn() },
+    getSession: () => null,
   };
   const prefetchPreviewImage = vi.fn(async () => {});
   const deps: OfflineWarmupDeps = { games: gameStore, snapshots, connectivity, prefetchPreviewImage };

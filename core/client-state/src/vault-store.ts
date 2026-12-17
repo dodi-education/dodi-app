@@ -44,6 +44,7 @@ import {
 } from "@dodi/vault";
 
 import type { ConnectivityStore } from "./connectivity-store";
+import { loadDataKeyRing } from "./data-key-ring";
 import {
   type MemberUnlockKeys,
   appendFamilyDeviceWrap,
@@ -69,6 +70,8 @@ export const MEMBER_KEYS_MISSING = "member-keys-missing";
 export interface VaultState {
   status: VaultStatus;
   session: VaultSession | null;
+  /** New kids and personas get a key of their own (the platform's rollout switch). */
+  areDataKeysEnabled: boolean;
   /** Set once unlocked (null before): members have no recovery key of their own. */
   kind: VaultKind | null;
   /** Set after bootstrap; shown once on the account-key screen, then cleared. */
@@ -142,7 +145,9 @@ export interface VaultState {
    * After joining a family: start the session with the family's key and keep
    * the personal key it was wrapped to (both just opened by the join flow).
    */
-  adoptMemberVault: (vmk: Uint8Array, seed: Uint8Array) => void;
+  adoptMemberVault: (vmk: Uint8Array, seed: Uint8Array) => Promise<void>;
+  /** Load the kids' and personas' keys again (one of them is new or was replaced). */
+  refreshDataKeys: () => Promise<void>;
   acknowledgeNsec: () => void;
   lock: () => void;
 }
@@ -198,6 +203,9 @@ function keyringFromCache(cached: unknown): Keyring | null {
   return { kind: "account", keys: cached as StoredVaultKeys };
 }
 
+/** How long a label nobody could open is left alone before asking for the keys again. */
+const UNKNOWN_KEY_RETRY_MS = 60_000;
+
 export function createVaultStore(deps: VaultStoreDeps): VaultStore {
   const { api, offlineCache, registrationSeal, parentLock, connectivity } = deps;
   const loadDevice = (): Promise<StoredDevice> => getOrCreateDevice(deps.deviceKeystore);
@@ -251,12 +259,48 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
   };
 
   return createStore<VaultState>()((set, get) => {
+    // Locked (signed out) while a session was still loading its keys: it must
+    // not open afterwards.
+    let lockCount = 0;
+    let refreshing: Promise<void> | null = null;
+    /** Labels nobody could open last time: asked for again only after a while. */
+    const unknownSince = new Map<string, number>();
+
+    const onUnknownKey = (keyId: string): void => {
+      const last = unknownSince.get(keyId);
+      if (last !== undefined && Date.now() - last < UNKNOWN_KEY_RETRY_MS) return;
+      unknownSince.set(keyId, Date.now());
+      void get().refreshDataKeys();
+    };
+
+    /**
+     * Publish an unlocked session, its data keys loaded first: whoever waits
+     * for the session decrypts right away.
+     */
+    const publishSession = async (
+      vmk: Uint8Array,
+      state: Pick<VaultState, "kind"> & Partial<VaultState>,
+    ): Promise<void> => {
+      const locksBefore = lockCount;
+      const session = new VaultSession(vmk);
+      const areDataKeysEnabled = await loadDataKeyRing({ api, offlineCache }, session);
+      if (lockCount !== locksBefore) {
+        session.lock();
+        throw new Error("Vault is locked");
+      }
+      session.onUnknownKey = onUnknownKey;
+      unknownSince.clear();
+      set({ ...state, session, status: "unlocked", areDataKeysEnabled });
+    };
+
+    api.onKeyOutdated?.(() => void get().refreshDataKeys());
+
     /** Open the session from a keyring's root (owner: the VMK itself). */
-    const openSession = (ring: Keyring, root: Uint8Array): void => {
+    const openSession = async (ring: Keyring, root: Uint8Array): Promise<void> => {
       const vmk = vmkFromRoot(ring, root);
       dropMemberSeed();
       if (ring.kind === "member") memberSeed = root;
-      set({ session: new VaultSession(vmk), status: "unlocked", kind: ring.kind });
+      await publishSession(vmk, { kind: ring.kind });
     };
 
     /**
@@ -269,7 +313,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
     const unlockWithKeys = async (ring: Keyring, password: string): Promise<void> => {
       try {
         const root = await unlockVaultWithPassword(ring.keys, password);
-        openSession(ring, root);
+        await openSession(ring, root);
         void ensureDeviceRegistered(ring, root).catch(() => {});
         // Strong-auth (password/phrase) ⇒ open the parent area for this session.
         parentLock.markUnlocked();
@@ -301,6 +345,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
     return {
       status: "idle",
       session: null,
+      areDataKeysEnabled: false,
       kind: null,
       pendingNsec: null,
       pendingVault: null,
@@ -317,12 +362,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
           });
           await saveVaultKeys(storedKeys, { npub: npubHex });
           dropMemberSeed();
-          set({
-            session: new VaultSession(vmk),
-            pendingNsec: nsec,
-            status: "unlocked",
-            kind: "account",
-          });
+          await publishSession(vmk, { pendingNsec: nsec, kind: "account" });
           parentLock.markUnlocked();
         } catch (error) {
           const message = error instanceof Error ? error.message : "Vault setup failed";
@@ -371,13 +411,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
           const vmk = deriveVaultMasterKeyFromNsec(data.nsec);
           await registrationSeal.clear();
           dropMemberSeed();
-          set({
-            session: new VaultSession(vmk),
-            pendingNsec: data.nsec,
-            status: "unlocked",
-            kind: "account",
-            pendingVault: null,
-          });
+          await publishSession(vmk, { pendingNsec: data.nsec, kind: "account", pendingVault: null });
           parentLock.markUnlocked();
         } catch (error) {
           // Leave pendingVault intact so the caller can retry saveVaultKeys without
@@ -469,7 +503,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
           void ensureDeviceRegistered(ring, vmk, {
             npub: nsecToNpubHex(nsec),
           }).catch(() => {});
-          openSession(ring, vmk);
+          await openSession(ring, vmk);
           // Strong-auth (password/nsec) ⇒ open the parent area for this session.
           parentLock.markUnlocked();
         } catch (error) {
@@ -510,7 +544,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
             return false;
           }
           const root = unlockVaultWithDevice(ring.keys, device.deviceId, device.kem.secretKey);
-          openSession(ring, root);
+          await openSession(ring, root);
           return true;
         } catch (error) {
           const message = error instanceof Error ? error.message : "Silent unlock failed";
@@ -541,7 +575,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
           await saveVaultKeys(updated, { npub: nsecToNpubHex(nsec) });
           const ring: Keyring = { kind: "account", keys: updated };
           await ensureDeviceRegistered(ring, vmk);
-          openSession(ring, vmk);
+          await openSession(ring, vmk);
           parentLock.markUnlocked();
         } catch (error) {
           const message = error instanceof Error ? error.message : "Password reset failed";
@@ -614,7 +648,7 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
           vmkFromRoot(ring, seed);
           await onVerified();
           await putUserVaultKeys(api, await setVaultPassword(ring.keys, seed, newPassword));
-          openSession(ring, seed);
+          await openSession(ring, seed);
           parentLock.markUnlocked();
         } catch (error) {
           const message = error instanceof Error ? error.message : "Password reset failed";
@@ -623,19 +657,35 @@ export function createVaultStore(deps: VaultStoreDeps): VaultStore {
         }
       },
 
-      adoptMemberVault: (vmk, seed) => {
+      adoptMemberVault: async (vmk, seed) => {
         dropMemberSeed();
         memberSeed = seed;
-        set({ session: new VaultSession(vmk), status: "unlocked", kind: "member", error: null });
+        await publishSession(vmk, { kind: "member", error: null });
         parentLock.markUnlocked();
+      },
+
+      refreshDataKeys: () => {
+        const { session } = get();
+        if (!session) return Promise.resolve();
+        refreshing ??= loadDataKeyRing({ api, offlineCache }, session)
+          .then((areDataKeysEnabled) => {
+            if (get().session === session) set({ areDataKeysEnabled });
+          })
+          // Locked meanwhile: the next unlock loads them.
+          .catch(() => {})
+          .finally(() => {
+            refreshing = null;
+          });
+        return refreshing;
       },
 
       acknowledgeNsec: () => set({ pendingNsec: null }),
 
       lock: () => {
+        lockCount += 1;
         get().session?.lock();
         dropMemberSeed();
-        set({ session: null, status: "locked" });
+        set({ session: null, status: "locked", areDataKeysEnabled: false });
         parentLock.clear();
       },
     };

@@ -50,7 +50,7 @@ describe("kid field crypto", () => {
   const session = new VaultSession(generateVaultMasterKey());
 
   it("encrypts only the personal fields, leaving metadata plaintext", () => {
-    const enc = encryptKidFields(session, {
+    const enc = encryptKidFields(session.forKid("k1"), {
       display_name: "Emma",
       birthdate: "2018-04-05",
       parent_notes: "Shy about reading.",
@@ -61,7 +61,7 @@ describe("kid field crypto", () => {
   });
 
   it("round-trips through a stored row", () => {
-    const enc = encryptKidFields(session, {
+    const enc = encryptKidFields(session.forKid("k1"), {
       display_name: "Emma",
       birthdate: "2018-04-05",
       parent_notes: "Loves dinosaurs 🦕",
@@ -94,14 +94,14 @@ describe("kid field crypto", () => {
 
   it("skips absent fields on partial updates", () => {
     const fields: KidPersonalFields = { parent_notes: "just notes" };
-    const enc = encryptKidFields(session, fields);
+    const enc = encryptKidFields(session.forKid("k1"), fields);
     expect(enc.display_name).toBeUndefined();
     expect(enc.parent_notes?.startsWith("enc:v1:")).toBe(true);
   });
 
   it("seals avatar_config as an opaque string and round-trips to an object", () => {
     const look = { color: 3, avatar: "animal_rabbit" };
-    const enc = encryptKidFields(session, { avatar_config: look });
+    const enc = encryptKidFields(session.forKid("k1"), { avatar_config: look });
     // Ciphertext is an opaque enc:v1: string, never a readable object.
     expect(typeof enc.avatar_config).toBe("string");
     expect((enc.avatar_config as unknown as string).startsWith("enc:v1:")).toBe(
@@ -143,14 +143,14 @@ describe("kid field crypto", () => {
 
   it("seals avatar_pin and round-trips the sequence; null clears it", () => {
     const seq = JSON.stringify(["animal_ape", "animal_frog", "animal_ape"]);
-    const enc = encryptKidFields(session, { avatar_pin: seq });
+    const enc = encryptKidFields(session.forKid("k1"), { avatar_pin: seq });
     expect(enc.avatar_pin?.startsWith("enc:v1:")).toBe(true);
 
     const row = baseKid({ avatar_pin: enc.avatar_pin ?? null });
     expect(decryptKid(session, row).avatar_pin).toBe(seq);
 
     // A disabled puzzle (null) passes through untouched.
-    expect(encryptKidFields(session, { avatar_pin: null }).avatar_pin).toBeNull();
+    expect(encryptKidFields(session.forKid("k1"), { avatar_pin: null }).avatar_pin).toBeNull();
     expect(decryptKid(session, baseKid({ avatar_pin: null })).avatar_pin).toBeNull();
   });
 });
@@ -175,7 +175,7 @@ describe("kid unlocked set", () => {
   };
 
   it("round-trips through decryptKid, without leaking names", () => {
-    const sealed = sealUnlockedAssets(session, set);
+    const sealed = sealUnlockedAssets(session.forKid("k1"), set);
     expect(sealed).not.toContain("Santa");
     const kid = decryptKid(session, baseKid({ display_name: session.encryptField("Emma"), unlocked_assets_enc: sealed }));
     expect(kid.unlocked_assets).toEqual(set);
@@ -190,7 +190,7 @@ describe("kid unlocked set", () => {
 
   it("reads NULL, foreign and junk records as empty", () => {
     expect(openUnlockedAssets(session, null)).toEqual({ v: 1, assets: {} });
-    const other = sealUnlockedAssets(new VaultSession(generateVaultMasterKey()), set);
+    const other = sealUnlockedAssets(new VaultSession(generateVaultMasterKey()).forKid("k1"), set);
     expect(openUnlockedAssets(session, other)).toEqual({ v: 1, assets: {} });
     const junk = session.encryptJson({ v: 1, assets: { "not-an-id": set.assets[id], [id]: { name: 3 } } });
     expect(openUnlockedAssets(session, junk)).toEqual({ v: 1, assets: {} });

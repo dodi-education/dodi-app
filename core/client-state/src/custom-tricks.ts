@@ -14,7 +14,7 @@ import { MotionScriptSchema, parseMotionScript, type MotionScript } from "@dodi/
 import type { CustomTrick, Json } from "@dodi/types/database";
 import { openCustomTrick, sealCustomTrick, type CustomTrickRecord } from "@dodi/vault/custom-trick-crypto";
 
-import { awaitSession } from "./await-session";
+import { openWithKeys } from "./data-key-ring";
 import { FlowError, jsonInit, serverErrorOf } from "./flow-error";
 import type { PlatformApi } from "./platform";
 import type { ExecutionResolver } from "./resolve-execution";
@@ -60,7 +60,7 @@ export interface CustomTricksState {
   byCompanion: Record<string, CustomTrickView[]>;
   load: (companionId: string, force?: boolean) => Promise<CustomTrickView[]>;
   /** Seals and stores a trick; resolves with it opened. */
-  save: (companionId: string, record: CustomTrickRecord) => Promise<CustomTrickView>;
+  save: (kidId: string, companionId: string, record: CustomTrickRecord) => Promise<CustomTrickView>;
   remove: (companionId: string, trickId: string) => Promise<void>;
   invalidate: () => void;
 }
@@ -87,12 +87,13 @@ export function createCustomTricksStore({ api, vault }: CustomTricksDeps): Custo
         const res = await api.request(`/api/companions/${companionId}/custom-tricks`);
         if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
         const rows = (await res.json()) as CustomTrick[];
-        const session = await awaitSession(vault);
-        const tricks = rows.flatMap((row) => {
-          const record = openCustomTrick(session, row.trick_enc);
-          const view = record ? viewOf(row.id, record) : null;
-          return view ? [view] : [];
-        });
+        const tricks = await openWithKeys(vault, (session) =>
+          rows.flatMap((row) => {
+            const record = openCustomTrick(session, row.trick_enc);
+            const view = record ? viewOf(row.id, record) : null;
+            return view ? [view] : [];
+          }),
+        );
         set({ byCompanion: { ...get().byCompanion, [companionId]: tricks } });
         return tricks;
       })();
@@ -101,12 +102,12 @@ export function createCustomTricksStore({ api, vault }: CustomTricksDeps): Custo
       return promise;
     },
 
-    save: async (companionId, record) => {
+    save: async (kidId, companionId, record) => {
       const session = vault.getState().session;
       if (!session) throw new FlowError("vault_locked");
       const res = await api.request(
         `/api/companions/${companionId}/custom-tricks`,
-        jsonInit("POST", { trick_enc: sealCustomTrick(session, record) }),
+        jsonInit("POST", { trick_enc: sealCustomTrick(session.forKid(kidId), record) }),
       );
       if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
       const row = (await res.json()) as CustomTrick;

@@ -2,6 +2,8 @@ import type { Companion, CompanionUpdate } from "@dodi/types/database";
 
 import type { Db } from "@/lib/db";
 
+import { putDataKeyGrant } from "./data-keys";
+
 /** Companions a kid can have at most. */
 export const MAX_COMPANIONS_PER_KID = 6;
 
@@ -26,6 +28,8 @@ export interface CompanionFields {
   persona_id?: string | null;
   name_enc?: string | null;
   look_enc?: string | null;
+  /** With a persona_id: that persona's key for this kid's devices. */
+  persona_grant?: { key_id: string; key_enc: string } | null;
 }
 
 /**
@@ -100,17 +104,22 @@ export async function createCompanion(
   if (existing.length >= MAX_COMPANIONS_PER_KID) {
     throw new CompanionError("companion_limit_reached");
   }
-  return db
-    .insertInto("companions")
-    .values({
-      account_id: accountId,
-      kid_id: kidId,
-      persona_id: fields.persona_id ?? null,
-      name_enc: fields.name_enc ?? null,
-      look_enc: fields.look_enc ?? null,
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow();
+  return db.transaction().execute(async (trx) => {
+    if (fields.persona_grant) {
+      await putDataKeyGrant(trx, accountId, { ...fields.persona_grant, kid_id: kidId });
+    }
+    return trx
+      .insertInto("companions")
+      .values({
+        account_id: accountId,
+        kid_id: kidId,
+        persona_id: fields.persona_id ?? null,
+        name_enc: fields.name_enc ?? null,
+        look_enc: fields.look_enc ?? null,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+  });
 }
 
 export async function updateCompanion(
@@ -130,13 +139,23 @@ export async function updateCompanion(
     return current;
   }
   // An UPDATE matching zero rows is not an error in Postgres; a missing row is.
-  const updated = await db
-    .updateTable("companions")
-    .set(updates)
-    .where("id", "=", companionId)
-    .where("account_id", "=", accountId)
-    .returningAll()
-    .executeTakeFirst();
+  const updated = await db.transaction().execute(async (trx) => {
+    if (fields.persona_grant) {
+      const companion = await getCompanion(trx, accountId, companionId);
+      if (!companion) throw new CompanionError("not_found");
+      await putDataKeyGrant(trx, accountId, {
+        ...fields.persona_grant,
+        kid_id: companion.kid_id,
+      });
+    }
+    return trx
+      .updateTable("companions")
+      .set(updates)
+      .where("id", "=", companionId)
+      .where("account_id", "=", accountId)
+      .returningAll()
+      .executeTakeFirst();
+  });
   if (!updated) throw new CompanionError("not_found");
   return updated;
 }

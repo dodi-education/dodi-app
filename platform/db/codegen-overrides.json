@@ -28,6 +28,7 @@
     "feedback_message_images.image_bytes": "Uint8Array",
     "character_assets.kind": "'avatar' | 'accessory'",
     "published_character_assets.kind": "'avatar' | 'accessory'",
+    "data_keys.kind": "'kid' | 'persona'",
     "authorized_clients.kind": "'browser' | 'app' | 'robot' | 'agent'",
     "authorized_clients.status": "Generated<'pending' | 'active' | 'revoked'>"
   }

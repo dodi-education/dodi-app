@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 
 import { requireAuth } from "@/lib/resolve-auth";
 import { serviceDb } from "@/lib/db";
+import { keyOutdatedResponse } from "@/lib/error-logs";
 import { createFriendRequest } from "@/services/friends";
 
 const RequestSchema = z.object({
@@ -40,6 +41,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
     return NextResponse.json({ id: row.id, status: row.status }, { status: 201 });
   } catch (error) {
+    const outdated = keyOutdatedResponse(error);
+    if (outdated) return outdated;
     const message =
       error instanceof Error ? error.message : "Failed to send friend request";
     return NextResponse.json({ error: message }, { status: 400 });

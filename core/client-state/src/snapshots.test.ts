@@ -62,7 +62,7 @@ function content(title: string) {
 function view(id: string, fields: Partial<SnapshotView> = {}, title = id): SnapshotView & {
   payloadEnc: string;
 } {
-  const sealed = sealOwnSnapshot(session, content(title));
+  const sealed = sealOwnSnapshot(session.forKid("k1"), content(title));
   return {
     id,
     origin: "own",
@@ -105,6 +105,7 @@ function makeDeps(
   };
   const connectivity = createConnectivityStore(true);
   const deps: SnapshotDeps = {
+    getSession: () => null,
     api: {
       request: async (url, init) => {
         calls.push({ url, init });

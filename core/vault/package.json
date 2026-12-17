@@ -10,6 +10,7 @@
     "./account-keys": "./src/account-keys.ts",
     "./member-keys": "./src/member-keys.ts",
     "./device-keystore": "./src/device-keystore.ts",
+    "./data-keys": "./src/data-keys.ts",
     "./session": "./src/session.ts",
     "./kid-crypto": "./src/kid-crypto.ts",
     "./persona-crypto": "./src/persona-crypto.ts",

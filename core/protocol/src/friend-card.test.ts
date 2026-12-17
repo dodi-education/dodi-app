@@ -107,7 +107,7 @@ describe("friend cards", () => {
     const session = new VaultSession(generateVaultMasterKey());
     const keys = generateKidFriendKeys();
 
-    const blob = wrapKidSecretKeys(session, keys);
+    const blob = wrapKidSecretKeys(session.forKid("k1"), keys);
     expect(blob.startsWith("enc:v1:")).toBe(true);
 
     const recovered = unwrapKidSecretKeys(session, blob);

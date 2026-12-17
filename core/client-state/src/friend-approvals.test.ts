@@ -42,7 +42,7 @@ describe("friend approvals", () => {
     const kidKeys = generateKidFriendKeys();
     const requesterKeys = generateKidFriendKeys();
     const kids = [
-      { id: "k1", display_name: "Mia", friend_secret_keys: wrapKidSecretKeys(session, kidKeys) },
+      { id: "k1", display_name: "Mia", friend_secret_keys: wrapKidSecretKeys(session.forKid("k1"), kidKeys) },
     ] as unknown as Kid[];
     const outgoing: PendingApproval = {
       ...base,

@@ -67,6 +67,7 @@ export class DodiClient {
   private readonly baseUrl: string;
   private readonly auth: AuthStrategy;
   private readonly fetchImpl: typeof fetch;
+  private readonly keyOutdatedListeners: Array<() => void> = [];
 
   constructor(options: DodiClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? "").replace(/\/$/, "");
@@ -88,7 +89,22 @@ export class DodiClient {
     } else {
       headers.set("authorization", `Bearer ${await this.auth.getToken()}`);
     }
-    return this.fetchImpl(`${this.baseUrl}${path}`, requestInit);
+    const res = await this.fetchImpl(`${this.baseUrl}${path}`, requestInit);
+    if (res.status === 409 && this.keyOutdatedListeners.length > 0) void this.notifyIfKeyOutdated(res.clone());
+    return res;
+  }
+
+  /**
+   * Listen for saves refused because a kid or persona has a newer data key
+   * (made on another device): the keys need reloading before the next try.
+   */
+  onKeyOutdated(listener: () => void): void {
+    this.keyOutdatedListeners.push(listener);
+  }
+
+  private async notifyIfKeyOutdated(res: Response): Promise<void> {
+    const body = (await res.json().catch(() => null)) as { code?: string } | null;
+    if (body?.code === "KEY_OUTDATED") for (const listener of this.keyOutdatedListeners) listener();
   }
 
   // --- Vault keys (folds the former web lib/vault-client.ts) -----------------

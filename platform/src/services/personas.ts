@@ -2,6 +2,8 @@ import type { Persona, PersonaInsert, PersonaUpdate } from "@dodi/types/database
 
 import type { Db } from "@/lib/db";
 
+import { createDataKey, type NewDataKey } from "./data-keys";
+
 /** Seed value for the global default persona. Used in migrations only. */
 export const DEFAULT_DODI_SOUL = `# Dodi
 
@@ -108,15 +110,23 @@ export async function getGlobalDefaultPersona(db: Db): Promise<Persona | null> {
   return persona ?? null;
 }
 
+/** With `dataKey`, the persona gets its own key along with it. */
 export async function createPersona(
   db: Db,
   persona: PersonaInsert,
+  dataKey?: NewDataKey,
 ): Promise<Persona> {
-  return db
-    .insertInto("personas")
-    .values(persona)
-    .returningAll()
-    .executeTakeFirstOrThrow();
+  return db.transaction().execute(async (trx) => {
+    const created = await trx
+      .insertInto("personas")
+      .values(persona)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    if (dataKey && created.account_id) {
+      await createDataKey(trx, created.account_id, "persona", created.id, dataKey);
+    }
+    return created;
+  });
 }
 
 export async function updatePersona(

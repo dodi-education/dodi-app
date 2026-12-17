@@ -2,7 +2,9 @@
  * Client-side encrypt/decrypt for a kid's personal fields, via a VaultSession.
  *
  * Encrypted: display_name, birthdate, parent_notes, memory, avatar_config,
- * avatar_pin and the embedded companions (companion-crypto.ts), all sealed under the account VMK so the server stays blind.
+ * avatar_pin and the embedded companions (companion-crypto.ts), all sealed under the
+ * kid's own data key (data-keys.ts) so the server stays blind and a device can be
+ * given one kid's data.
  *
  * - `avatar_config` (the kid's chosen look { color, avatar }) is encrypted
  *   because the avatar choice can leak sensitive inferences (e.g. gender). It is
@@ -19,10 +21,10 @@ import type { UnlockedAsset, UnlockedAssets } from "@dodi/types/milestones";
 
 import { sanitizeFitsCharacter } from "./character-asset-crypto";
 import { decryptCompanion, decryptEmbeddedPersona } from "./companion-crypto";
-import type { VaultSession } from "./session";
+import { type FieldReader, type KidVault, rethrowUnknownKey } from "./data-keys";
 
 /** Decrypt the personal fields of a fetched kid row for display/editing. */
-export function decryptKid(session: VaultSession, row: Kid): Kid {
+export function decryptKid(session: FieldReader, row: Kid): Kid {
   return {
     ...row,
     display_name: session.decryptField(row.display_name) ?? "",
@@ -80,18 +82,22 @@ export function sanitizeUnlockedAssets(raw: unknown): UnlockedAssets {
   return out;
 }
 
-/** Opens a kid's unlocked set; NULL, a record that does not open or junk read as empty. */
-export function openUnlockedAssets(session: VaultSession, sealed: string | null): UnlockedAssets {
+/**
+ * Opens a kid's unlocked set; NULL, a broken record or junk read as empty. A
+ * missing key throws: an "empty" set would be saved over the kid's rewards.
+ */
+export function openUnlockedAssets(session: FieldReader, sealed: string | null): UnlockedAssets {
   if (sealed == null) return { v: 1, assets: {} };
   try {
     return sanitizeUnlockedAssets(session.decryptJson<unknown>(sealed));
-  } catch {
+  } catch (error) {
+    rethrowUnknownKey(error);
     return { v: 1, assets: {} };
   }
 }
 
 /** Seals an unlocked set for PATCH /api/kids/[id] { unlocked_assets_enc }. */
-export function sealUnlockedAssets(session: VaultSession, set: UnlockedAssets): string {
+export function sealUnlockedAssets(session: KidVault, set: UnlockedAssets): string {
   return session.encryptJson(set);
 }
 
@@ -101,7 +107,7 @@ export function sealUnlockedAssets(session: VaultSession, set: UnlockedAssets): 
  * (no plaintext objects are written, but be defensive) pass through unchanged.
  */
 function decryptAvatarConfig(
-  session: VaultSession,
+  session: FieldReader,
   raw: Json | null,
 ): Json | null {
   if (raw == null) return null;
@@ -126,7 +132,7 @@ export interface KidPersonalFields {
  * sealed; absent / null pass through.
  */
 export function encryptKidFields<T extends KidPersonalFields>(
-  session: VaultSession,
+  session: KidVault,
   fields: T,
 ): T {
   const out: T = { ...fields };

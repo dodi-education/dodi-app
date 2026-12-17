@@ -136,7 +136,7 @@ describe("sendFriendRequest", () => {
     display_name: "Mia",
     avatar_config: { color: 1, avatar: "animal_cat" },
     birthdate: "2017-03-02",
-    friend_secret_keys: wrapKidSecretKeys(session, myKeys),
+    friend_secret_keys: wrapKidSecretKeys(session.forKid("k1"), myKeys),
   } as unknown as Kid;
 
   it("seals the preview + full cards to the target and the nickname under the vault", async () => {

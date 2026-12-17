@@ -400,7 +400,7 @@ export async function joinFamily(
     const { accountId } = (await acceptRes.json()) as { accountId: string };
 
     await deps.dropFamilyData();
-    deps.vault.getState().adoptMemberVault(vmk, personal.seed);
+    await deps.vault.getState().adoptMemberVault(vmk, personal.seed);
     return { kind: "joined", accountId };
   } catch {
     return { kind: "error", key: "joinFailed" };

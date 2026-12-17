@@ -10,7 +10,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { decryptKid } from "@dodi/vault/kid-crypto";
 import type { Kid } from "@dodi/types/database";
 
-import { awaitSession } from "./await-session";
+import { openWithKeys } from "./data-key-ring";
 import type { ConnectivityStore } from "./connectivity-store";
 import type { OfflineCache, PlatformApi } from "./platform";
 import type { VaultStore } from "./vault-store";
@@ -88,11 +88,8 @@ export function createKidStore({
           connectivity.getState().reportOffline();
           rows = cached;
         }
-        const session = await awaitSession(vault);
-        const decrypted = keepUnchanged(
-          get().list,
-          rows.map((row) => decryptKid(session, row)),
-        );
+        const opened = await openWithKeys(vault, (session) => rows.map((row) => decryptKid(session, row)));
+        const decrypted = keepUnchanged(get().list, opened);
 
         set((state) => ({
           list: decrypted,
@@ -132,7 +129,7 @@ export function createKidStore({
           connectivity.getState().reportOffline();
           row = cachedRow;
         }
-        const decrypted = decryptKid(await awaitSession(vault), row);
+        const decrypted = await openWithKeys(vault, (session) => decryptKid(session, row));
 
         set((state) => ({ byId: { ...state.byId, [id]: decrypted } }));
         return decrypted;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DodiClient, NpubConflictError } from "./client";
 import { PutVaultKeysBodySchema } from "./schemas";
@@ -68,6 +68,30 @@ describe("DodiClient fetch binding", () => {
 });
 
 const NPUB_HEX = "ab".repeat(32);
+
+describe("DodiClient.onKeyOutdated", () => {
+  const clientAnswering = (status: number, body: unknown) =>
+    new DodiClient({ fetch: async () => new Response(JSON.stringify(body), { status }) });
+
+  it("reports a save refused for an outdated key, leaving the response readable", async () => {
+    const client = clientAnswering(409, { code: "KEY_OUTDATED" });
+    const listener = vi.fn();
+    client.onKeyOutdated(listener);
+    const res = await client.request("/api/kids/x", { method: "PATCH" });
+    expect(await res.json()).toEqual({ code: "KEY_OUTDATED" });
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+  });
+
+  it("stays quiet about other conflicts and answers", async () => {
+    const listener = vi.fn();
+    for (const client of [clientAnswering(409, { code: "VERSION_CONFLICT" }), clientAnswering(200, { code: "KEY_OUTDATED" })]) {
+      client.onKeyOutdated(listener);
+      await client.request("/api/x");
+    }
+    await new Promise((r) => setTimeout(r, 5));
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
 
 describe("putVaultKeys npub bind", () => {
   it("serializes npub flat into the body only when provided", async () => {

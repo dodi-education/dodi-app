@@ -44,11 +44,11 @@ describe("kid memory", () => {
     const { vault, session } = unlockedVault();
     const row = (id: string, text: string, sourceId: string) => ({
       id,
-      content_enc: encryptContent(session, text),
+      content_enc: encryptContent(session.forKid("k1"), text),
       sources: [
         {
           id: sourceId,
-          entry: { id: "e", role: "kid", content_enc: encryptContent(session, `said ${text}`), occurred_at: "2026-01-01T00:00:00Z" },
+          entry: { id: "e", role: "kid", content_enc: encryptContent(session.forKid("k1"), `said ${text}`), occurred_at: "2026-01-01T00:00:00Z" },
         },
       ],
     });

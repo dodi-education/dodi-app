@@ -172,7 +172,7 @@ const syncCalls = () =>
 
 describe("runClientMemoryUpdate", () => {
   beforeEach(() => {
-    vaultState.session = { encryptField: (s: string) => s };
+    vaultState.session = { forKid: (id: string) => ({ subjectId: id }) };
     loadOne.mockResolvedValue(KID);
     getKey.mockReturnValue("AIza-key");
     provider.generateJson.mockResolvedValue({

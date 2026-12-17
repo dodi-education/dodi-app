@@ -15,6 +15,7 @@ import { settleAll } from "@dodi/client-state/pull-refresh";
 import type { Activity } from "@dodi/types/database";
 import { activityEmpty, activityRowTitle, loadMoreRow, row } from "@dodi/ui-recipes";
 
+import { parentFlowDeps } from "@/lib/parent-flow-deps";
 import { api } from "@/adapters/platform";
 import { ActivityFilters } from "@/components/insights/activity-filters";
 import { DotSep, Row, RowMain, RowMeta, RowTitle } from "@/components/parent/rows";
@@ -47,7 +48,7 @@ export default function ActivitiesScreen() {
   // Filter options: account persona names are encrypted, decrypted here.
   useEffect(() => {
     if (!session) return;
-    void loadPersonaOptions(api, session).then(setPersonas);
+    void loadPersonaOptions(parentFlowDeps()).then(setPersonas);
   }, [session]);
 
   const fetchRows = useCallback(
@@ -78,7 +79,7 @@ export default function ActivitiesScreen() {
     settleAll([
       () => fetchRows(0, false),
       async () => {
-        if (session) setPersonas(await loadPersonaOptions(api, session));
+        if (session) setPersonas(await loadPersonaOptions(parentFlowDeps()));
       },
       () => clientState.kids.getState().loadList(true),
       () => clientState.games.getState().loadAccount(true),

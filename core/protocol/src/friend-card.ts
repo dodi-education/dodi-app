@@ -5,7 +5,7 @@
  * Each kid has its own ML-KEM-768 + ML-DSA-65 identity (separate from device
  * keys, so any device the kid signs into can use it). The public halves are
  * published plaintext on the kid row; the secret halves are sealed under the
- * account Vault Master Key (`friend_secret_keys`). A card is sealed to the
+ * kid's data key (`friend_secret_keys`). A card is sealed to the
  * recipient kid's KEM public key and signed with the sender kid's
  * signing key — this is exactly the message envelope (`./envelope`), reused with
  * kid keys instead of device keys. The server stores the opaque blob and
@@ -20,7 +20,7 @@ import {
   toBase64Url,
 } from "@dodi/crypto";
 import type { FriendCard, FriendPreviewCard } from "@dodi/types/database";
-import { VaultSession } from "@dodi/vault";
+import type { FieldReader, KidVault } from "@dodi/vault";
 
 import {
   type SealedEnvelope,
@@ -59,9 +59,9 @@ export function publishedFriendKeys(keys: KidFriendKeys): PublishedFriendKeys {
   };
 }
 
-/** Seal the full keypair under the account VMK for storage in `friend_secret_keys`. */
+/** Seal the full keypair under the kid's data key for storage in `friend_secret_keys`. */
 export function wrapKidSecretKeys(
-  session: VaultSession,
+  session: KidVault,
   keys: KidFriendKeys,
 ): string {
   const bundle: SecretKeyBundle = {
@@ -79,7 +79,7 @@ export function wrapKidSecretKeys(
 
 /** Recover the keypair from a sealed `friend_secret_keys` blob. */
 export function unwrapKidSecretKeys(
-  session: VaultSession,
+  session: FieldReader,
   blob: string,
 ): KidFriendKeys {
   const bundle = session.decryptJson<SecretKeyBundle>(blob);

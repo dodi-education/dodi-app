@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 
+import { NewDataKeySchema } from "@/lib/data-key-api";
 import { serverErrorResponse } from "@/lib/error-logs";
 import { requireAuth } from "@/lib/resolve-auth";
 import { getAccount } from "@/services/accounts";
@@ -10,6 +11,9 @@ import { createPersona, listPersonas } from "@/services/personas";
 // ciphertext, so these only bound the ciphertext (the client enforces the
 // plaintext limits before sealing). The server never reads the plaintext.
 const CreatePersonaSchema = z.object({
+  // Client-drawn, because the persona's key is bound to it. Both come together.
+  id: z.string().uuid().optional(),
+  data_key: NewDataKeySchema.optional(),
   name: z.string().min(1).max(2000),
   soul: z.string().min(1).max(200000),
 });
@@ -60,11 +64,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const persona = await createPersona(db, {
-      account_id: accountId,
-      name: result.data.name,
-      soul: result.data.soul,
-    });
+    const persona = await createPersona(
+      db,
+      {
+        ...(result.data.id ? { id: result.data.id } : {}),
+        account_id: accountId,
+        name: result.data.name,
+        soul: result.data.soul,
+      },
+      result.data.data_key,
+    );
     return NextResponse.json(persona, { status: 201 });
   } catch (error) {
     return serverErrorResponse(

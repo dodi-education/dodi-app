@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 
-import { serverErrorResponse } from "@/lib/error-logs";
+import { keyOutdatedResponse, serverErrorResponse } from "@/lib/error-logs";
 import { requireAuth } from "@/lib/resolve-auth";
 import { serviceDb } from "@/lib/db";
 import { createOwnSnapshot, listSnapshots } from "@/services/snapshots";
@@ -75,6 +75,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
+    const outdated = keyOutdatedResponse(error);
+    if (outdated) return outdated;
     const message =
       error instanceof Error ? error.message : "Failed to save snapshot";
     return NextResponse.json({ error: message }, { status: 400 });

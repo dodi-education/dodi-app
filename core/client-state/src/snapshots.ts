@@ -32,7 +32,7 @@ import type {
   SnapshotInfoV1,
   SnapshotPayloadV1,
 } from "@dodi/types/games";
-import type { VaultSession } from "@dodi/vault";
+import type { KidVault, VaultSession } from "@dodi/vault";
 
 import type { ConnectivityStore } from "./connectivity-store";
 import { decodeView, ensureFriendKeys, fetchFriends } from "./friends";
@@ -141,6 +141,8 @@ export interface SnapshotDeps {
   connectivity: ConnectivityStore;
   offline: SnapshotOfflineCache;
   friends: SnapshotFriendsPort;
+  /** The unlocked vault session, null while locked. */
+  getSession(): VaultSession | null;
 }
 
 async function jsonRequest<T>(
@@ -371,9 +373,25 @@ export async function flushPendingAutosaves(deps: SnapshotDeps): Promise<void> {
         body: JSON.stringify(input),
       });
       await deps.offline.deletePendingAutosave(input.kidId, input.gameId);
-    } catch {
+    } catch (error) {
+      // Parked before the kid got its (new) key: seal it again under that one;
+      // the next flush sends it.
+      const session = deps.getSession();
+      if (error instanceof SnapshotsError && error.status === 409 && session) {
+        await deps.offline.writePendingAutosave(input.kidId, input.gameId, resealed(session, input));
+      }
       return;
     }
+  }
+}
+
+function resealed(session: VaultSession, input: UpsertAutosaveInput): UpsertAutosaveInput {
+  const kid = session.forKid(input.kidId);
+  const again = (sealed: string): string => kid.encryptField(kid.decryptField(sealed) ?? "");
+  try {
+    return { ...input, infoEnc: again(input.infoEnc), payloadEnc: again(input.payloadEnc) };
+  } catch {
+    return input;
   }
 }
 
@@ -716,9 +734,9 @@ export function defaultSnapshotTitle(gameTitle: string, now: Date = new Date()):
   return `${gameTitle} · ${now.toLocaleDateString()}`;
 }
 
-/** Seal both blobs under the account vault (own rows and autosaves). */
+/** Seal both blobs under the kid's own key (own rows and autosaves). */
 export function sealOwnSnapshot(
-  session: VaultSession,
+  session: KidVault,
   content: SnapshotContent,
 ): { infoEnc: string; payloadEnc: string; payloadBytes: number } {
   return {

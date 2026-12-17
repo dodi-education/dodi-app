@@ -206,7 +206,7 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
     input: { date: string; personaId: string | null; day: StoredDay; chunk: OutboxEntry[] },
   ): Promise<StoredDay | null> {
     let { day } = input;
-    const entries = encryptTranscriptEntries(session, input.chunk);
+    const entries = encryptTranscriptEntries(session.forKid(kidId), input.chunk);
     for (let attempt = 0; attempt < MAX_MERGE_ATTEMPTS; attempt++) {
       const res = await api
         .request(`/api/kids/${kidId}/transcripts`, {
@@ -215,7 +215,7 @@ export function createTranscriptSync(deps: TranscriptSyncDeps): TranscriptSync {
           body: JSON.stringify({
             localDate: input.date,
             personaId: input.personaId,
-            contentEnc: encryptTranscriptMirror(session, day.entries),
+            contentEnc: encryptTranscriptMirror(session.forKid(kidId), day.entries),
             expectedVersion: day.version,
             entries,
           }),

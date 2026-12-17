@@ -276,7 +276,7 @@ export function createGameRewards(deps: GameRewardsDeps): GameRewards {
         at: now().toISOString(),
       });
       if (next !== current) {
-        const sealed = sealUnlockedAssets(session, next);
+        const sealed = sealUnlockedAssets(session.forKid(input.kidId), next);
         if (sealed.length > MAX_SEALED_UNLOCKED_CHARS) return { result: "failed", reward: milestone.reward };
         const res = await deps.api.request(`/api/kids/${input.kidId}`, {
           method: "PATCH",

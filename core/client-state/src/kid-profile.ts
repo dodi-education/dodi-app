@@ -16,6 +16,7 @@ import { encryptKidFields } from "@dodi/vault/kid-crypto";
 import type { VaultSession } from "@dodi/vault";
 
 import { PIN_LENGTH } from "./avatars";
+import { prepareNewSubject } from "./data-key-ring";
 import { FlowError, jsonInit, serverErrorOf } from "./flow-error";
 import { refreshFriendCards } from "./friend-cards";
 import type { GameStore } from "./game-store";
@@ -75,7 +76,7 @@ export interface NewKidForm {
 }
 
 /**
- * Create a kid: seal its name (and birthdate) and POST. social_id (the public
+ * Create a kid with a key of its own: seal its name (and birthdate) and POST. social_id (the public
  * friend handle) is assigned randomly server-side. The server also shares the
  * system games with the new kid, so the game cache is dropped too.
  */
@@ -83,20 +84,23 @@ export async function createKid(
   deps: KidProfileDeps & { games: GameStore },
   form: NewKidForm,
 ): Promise<void> {
-  const session = sessionOrThrow(deps.vault);
-  const enc = encryptKidFields(session, {
+  const subject = prepareNewSubject(deps.vault.getState(), "kid");
+  if (!subject) throw new FlowError("vault_locked");
+  const enc = encryptKidFields(subject.vault, {
     display_name: form.displayName,
     ...(form.birthdate ? { birthdate: form.birthdate } : {}),
   });
   const res = await deps.api.request(
     "/api/kids",
     jsonInit("POST", {
+      ...subject.body,
       display_name: enc.display_name,
       birthdate: enc.birthdate,
       language: form.language,
     }),
   );
   if (!res.ok) throw new FlowError("request_failed", await serverErrorOf(res));
+  subject.adopt();
   deps.kids.getState().invalidate();
   deps.games.getState().invalidate();
 }
@@ -143,7 +147,7 @@ export async function updateKidProfile(
   form: KidProfileForm,
 ): Promise<void> {
   const session = sessionOrThrow(deps.vault);
-  const enc = encryptKidFields(session, {
+  const enc = encryptKidFields(session.forKid(kid.id), {
     display_name: form.displayName,
     birthdate: form.birthdate || null,
   });
@@ -214,7 +218,7 @@ export async function saveKidPin(
   slots: PinSlots,
 ): Promise<void> {
   const session = sessionOrThrow(deps.vault);
-  const enc = encryptKidFields(session, {
+  const enc = encryptKidFields(session.forKid(kidId), {
     avatar_pin: isEnabled ? JSON.stringify(slots) : null,
   });
   const res = await deps.api.request(`/api/kids/${kidId}`, jsonInit("PATCH", { avatar_pin: enc.avatar_pin }));
@@ -255,7 +259,7 @@ export async function saveKidDatePreferences(
   if (form.dateStyle) datePreferences.dateStyle = form.dateStyle;
   if (form.timeStyle) datePreferences.timeStyle = form.timeStyle;
   if (form.timeZone) {
-    datePreferences.timeZoneEnc = sessionOrThrow(deps.vault).encryptField(form.timeZone);
+    datePreferences.timeZoneEnc = sessionOrThrow(deps.vault).forKid(kidId).encryptField(form.timeZone);
   }
   const res = await deps.api.request(
     `/api/kids/${kidId}`,

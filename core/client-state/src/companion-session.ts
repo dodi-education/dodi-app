@@ -2095,7 +2095,7 @@ export function createCompanionSession(deps: CompanionSessionDeps): CompanionSes
     // Learned by voice: kept right away (the Playground previews before keeping).
     let trick: StageTrick = { id: "voice", name: result.record.name, script: result.script };
     try {
-      const view = await customTricks.getState().save(companionId, result.record);
+      const view = await customTricks.getState().save(kidId, companionId, result.record);
       trick = { id: view.id, name: view.name, script: view.script };
     } catch (err) {
       // Still performed; it just isn't kept (for example at the trick limit).

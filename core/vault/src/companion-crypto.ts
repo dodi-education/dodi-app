@@ -2,7 +2,7 @@
  * Client-side encrypt/decrypt for a companion's sealed fields, via a
  * VaultSession.
  *
- * Sealed under the account VMK: `name_enc` (the kid-chosen name) and
+ * Sealed under the kid's data key: `name_enc` (the kid-chosen name) and
  * `look_enc` (JSON CompanionLook: avatar model, colors, accessories). The look
  * is sealed because the avatar choice can leak inferences, like a kid's own
  * avatar_config. NULL means "the catalog defaults" and is what the server
@@ -14,10 +14,10 @@
 import type { Json, KidActivePersona, KidCompanion } from "@dodi/types/database";
 
 import { isEncryptablePersona } from "./persona-crypto";
-import type { VaultSession } from "./session";
+import { type FieldReader, type KidVault, rethrowUnknownKey } from "./data-keys";
 
 export function decryptEmbeddedPersona(
-  session: VaultSession,
+  session: FieldReader,
   persona: KidActivePersona | null,
 ): KidActivePersona | null {
   if (!persona || !isEncryptablePersona(persona)) return persona;
@@ -25,7 +25,7 @@ export function decryptEmbeddedPersona(
 }
 
 /** Opens a companion embed into `name` / `look` (ciphertext fields kept). */
-export function decryptCompanion(session: VaultSession, row: KidCompanion): KidCompanion {
+export function decryptCompanion(session: FieldReader, row: KidCompanion): KidCompanion {
   return {
     ...row,
     persona: decryptEmbeddedPersona(session, row.persona),
@@ -38,11 +38,12 @@ export function decryptCompanion(session: VaultSession, row: KidCompanion): KidC
  * A look that does not open or parse reads as the defaults rather than taking
  * the whole kid row down; clients sanitize what does open against the catalog.
  */
-function openLook(session: VaultSession, lookEnc: string | null): Json | null {
+function openLook(session: FieldReader, lookEnc: string | null): Json | null {
   if (lookEnc == null) return null;
   try {
     return session.decryptJson<Json>(lookEnc);
-  } catch {
+  } catch (error) {
+    rethrowUnknownKey(error);
     return null;
   }
 }
@@ -61,7 +62,7 @@ export interface SealedCompanionFields {
 
 /** Seals the present fields into their `_enc` columns; absent stays absent. */
 export function encryptCompanionFields(
-  session: VaultSession,
+  session: KidVault,
   fields: CompanionPersonalFields,
 ): SealedCompanionFields {
   const out: SealedCompanionFields = {};

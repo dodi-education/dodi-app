@@ -23,7 +23,7 @@ describe("companion crypto", () => {
 
   it("seals name and look and opens them again", () => {
     const look = { v: 1, model: "dodi", colors: { suit: "#ff8800" }, accessories: ["party_hat"] };
-    const sealed = encryptCompanionFields(session, { name: "Captain Feathers", look });
+    const sealed = encryptCompanionFields(session.forKid("k1"), { name: "Captain Feathers", look });
     expect(sealed.name_enc?.startsWith("enc:v1:")).toBe(true);
     expect(sealed.look_enc?.startsWith("enc:v1:")).toBe(true);
     expect(sealed.look_enc).not.toContain("dodi");
@@ -34,8 +34,8 @@ describe("companion crypto", () => {
   });
 
   it("only writes present fields and maps null to a reset", () => {
-    expect(encryptCompanionFields(session, {})).toEqual({});
-    expect(encryptCompanionFields(session, { name: null })).toEqual({ name_enc: null });
+    expect(encryptCompanionFields(session.forKid("k1"), {})).toEqual({});
+    expect(encryptCompanionFields(session.forKid("k1"), { name: null })).toEqual({ name_enc: null });
   });
 
   it("reads NULL columns as the catalog defaults", () => {
@@ -46,7 +46,7 @@ describe("companion crypto", () => {
 
   it("treats an unreadable look as the defaults instead of throwing", () => {
     const other = new VaultSession(generateVaultMasterKey());
-    const foreign = encryptCompanionFields(other, { look: { v: 1 } }).look_enc!;
+    const foreign = encryptCompanionFields(other.forKid("k1"), { look: { v: 1 } }).look_enc!;
     expect(decryptCompanion(session, companion({ look_enc: foreign })).look).toBeNull();
   });
 

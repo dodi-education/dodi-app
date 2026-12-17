@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 
+import { NewDataKeySchema } from "@/lib/data-key-api";
 import { logServerError, serverErrorResponse } from "@/lib/error-logs";
 import { requireAuth } from "@/lib/resolve-auth";
 import { getAccount } from "@/services/accounts";
@@ -9,6 +10,9 @@ import { createKid, listKids, listKidsForAgent } from "@/services/kids";
 import { generateSocialId } from "@dodi/crypto/social-id";
 
 const CreateKidSchema = z.object({
+  // Client-drawn, because the kid's key is bound to it. Both come together.
+  id: z.string().uuid().optional(),
+  data_key: NewDataKeySchema.optional(),
   // display_name + birthdate arrive as client-encrypted ciphertext (opaque strings).
   display_name: z.string().min(1).max(2000),
   birthdate: z.string().max(2000).optional(),
@@ -74,13 +78,18 @@ export async function POST(request: Request): Promise<NextResponse> {
   // astronomically unlikely; retry a few times to be safe.
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const kid = await createKid(db, {
-        account_id: accountId,
-        display_name: result.data.display_name,
-        social_id: generateSocialId(),
-        birthdate: result.data.birthdate ?? null,
-        language: result.data.language,
-      });
+      const kid = await createKid(
+        db,
+        {
+          ...(result.data.id ? { id: result.data.id } : {}),
+          account_id: accountId,
+          display_name: result.data.display_name,
+          social_id: generateSocialId(),
+          birthdate: result.data.birthdate ?? null,
+          language: result.data.language,
+        },
+        result.data.data_key,
+      );
       // Default-on: the dodi-published system games start shared with every
       // new kid; the parent removes the share in Discover like for any other
       // game. Best-effort — the profile exists either way.

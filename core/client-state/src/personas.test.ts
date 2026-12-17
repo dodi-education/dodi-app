@@ -24,21 +24,21 @@ const SYSTEM = { id: "p0", name: "dodi", soul: "- **Curious** friend", account_i
 
 describe("personas", () => {
   it("lists personas decrypted (the system default passes through), [] on failure", async () => {
-    const { session } = unlockedVault();
+    const { vault, session } = unlockedVault();
     const custom = {
       id: "p1",
       account_id: "a1",
       is_system_default: false,
-      ...encryptPersonaFields(session, { name: "Coach", soul: "Be kind" }),
+      ...encryptPersonaFields(session.forPersona("p1"), { name: "Coach", soul: "Be kind" }),
     } as unknown as Persona;
     const api = routedApi({ "/api/personas": json([SYSTEM, custom]) });
-    const list = await loadPersonas(api, session);
+    const list = await loadPersonas({ api, vault });
     expect(list.map((p) => [p.name, p.soul])).toEqual([
       ["dodi", "- **Curious** friend"],
       ["Coach", "Be kind"],
     ]);
-    await expect(loadPersonas(routedApi({ "/api/personas": json({}, 500) }), session)).resolves.toEqual([]);
-    await expect(loadPersonas(routedApi({ "/api/personas": new TypeError("offline") }), session)).resolves.toEqual([]);
+    await expect(loadPersonas({ api: routedApi({ "/api/personas": json({}, 500) }), vault })).resolves.toEqual([]);
+    await expect(loadPersonas({ api: routedApi({ "/api/personas": new TypeError("offline") }), vault })).resolves.toEqual([]);
   });
 
   it("loads one persona, null when missing", async () => {

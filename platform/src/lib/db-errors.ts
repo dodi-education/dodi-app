@@ -39,6 +39,19 @@ export function isForeignKeyViolation(
   return (error.detail ?? "").includes(`(${constraintOrColumn})`);
 }
 
+/** Raised by the sealing guards (migration 20261217110000_data_keys). */
+export const DB_SEALED_UNDER_OTHER_KEY = "DK001";
+export const DB_PERSONA_KEY_NOT_GRANTED = "DK002";
+
+/**
+ * `true` when a value was refused because the writer's keys are out of date:
+ * the kid or persona got another key since the client loaded them.
+ */
+export function isKeyOutdatedError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === DB_SEALED_UNDER_OTHER_KEY || code === DB_PERSONA_KEY_NOT_GRANTED;
+}
+
 /** Short, log-safe description of a database error for API responses. */
 export function describeDbError(error: unknown): string {
   if (!isDatabaseError(error)) {

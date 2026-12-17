@@ -3,11 +3,11 @@
  * Same enc:v1: field format as kid personal fields.
  */
 
-import type { VaultSession } from "./session";
+import { type FieldReader, type KidVault, rethrowUnknownKey } from "./data-keys";
 
 /** Seal a single plaintext string for transcript_entries.content_enc / memories.content_enc. */
 export function encryptContent(
-  session: VaultSession,
+  session: KidVault,
   plaintext: string,
 ): string {
   return session.encryptField(plaintext);
@@ -15,7 +15,7 @@ export function encryptContent(
 
 /** Open a sealed content_enc field; non-enc values pass through (legacy/dev). */
 export function decryptContent(
-  session: VaultSession,
+  session: FieldReader,
   contentEnc: string,
 ): string {
   return session.decryptField(contentEnc) ?? "";
@@ -31,7 +31,7 @@ export interface PlainTranscriptEntry {
 
 /** Encrypt a batch of plain turns for POST /api/kids/[id]/transcripts. */
 export function encryptTranscriptEntries(
-  session: VaultSession,
+  session: KidVault,
   entries: PlainTranscriptEntry[],
 ): Array<{
   id: string;
@@ -67,7 +67,7 @@ interface TranscriptMirrorV1 {
 
 /** Seal the full-day entry list for transcripts.content_enc. */
 export function encryptTranscriptMirror(
-  session: VaultSession,
+  session: KidVault,
   entries: TranscriptMirrorEntry[],
 ): string {
   const mirror: TranscriptMirrorV1 = { v: 1, entries };
@@ -76,10 +76,11 @@ export function encryptTranscriptMirror(
 
 /**
  * Open a day mirror; returns null when the blob is missing, undecryptable, or
- * not a well-formed v1 mirror (callers treat null as "no usable mirror").
+ * not a well-formed v1 mirror (callers treat null as "no usable mirror"). A
+ * missing key throws: the day would be saved over as if it were empty.
  */
 export function decryptTranscriptMirror(
-  session: VaultSession,
+  session: FieldReader,
   contentEnc: string | null | undefined,
 ): TranscriptMirrorEntry[] | null {
   if (!contentEnc) return null;
@@ -95,7 +96,8 @@ export function decryptTranscriptMirror(
         typeof e.text === "string" &&
         typeof e.occurred_at === "string",
     );
-  } catch {
+  } catch (error) {
+    rethrowUnknownKey(error);
     return null;
   }
 }

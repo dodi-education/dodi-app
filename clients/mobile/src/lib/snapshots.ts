@@ -19,6 +19,7 @@ export const snapshotDeps: SnapshotDeps = {
   api,
   connectivity: clientState.connectivity,
   offline: offlineCache,
+  getSession: () => clientState.vault.getState().session,
   friends: snapshotFriendsPort(api),
 };
 

@@ -7,7 +7,7 @@
  */
 import { sign, toBase64Url, utf8ToBytes } from "@dodi/crypto";
 import { DodiClient } from "@dodi/protocol/client";
-import { VaultSession, unlockVaultWithDevice } from "@dodi/vault";
+import { VaultSession, unlockVaultWithDevice, type StoredDataKey } from "@dodi/vault";
 
 import { resolveIdentity, type Identity } from "./credentials";
 import { CliError, EXIT } from "./output";
@@ -101,8 +101,9 @@ async function errorFrom(res: Response, path: string): Promise<CliError> {
 export async function unlockVault(client: DodiClient, identity: Identity): Promise<VaultSession> {
   const keys = await client.getVaultKeys();
   if (!keys) throw new CliError("This family has no vault yet", EXIT.error, "Finish setup in the dodi app first.");
+  let session: VaultSession;
   try {
-    return new VaultSession(unlockVaultWithDevice(keys, identity.deviceId, identity.keys.kem.secretKey));
+    session = new VaultSession(unlockVaultWithDevice(keys, identity.deviceId, identity.keys.kem.secretKey));
   } catch {
     throw new CliError(
       "This agent can no longer open the family vault",
@@ -110,6 +111,11 @@ export async function unlockVault(client: DodiClient, identity: Identity): Promi
       "The connection was revoked. Run `dodi login` again.",
     );
   }
+  // The kids' own keys, as far as this agent's scopes hand them out.
+  const res = await client.request("/api/vault/data-keys");
+  if (!res.ok) throw await errorFrom(res, "/api/vault/data-keys");
+  session.loadDataKeys(((await res.json()) as { keys: StoredDataKey[] }).keys);
+  return session;
 }
 
 export function connectionFor(identity: Identity, client: DodiClient, vault: VaultSession): Connection {

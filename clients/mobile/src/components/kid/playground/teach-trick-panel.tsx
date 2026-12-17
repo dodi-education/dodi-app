@@ -75,9 +75,9 @@ export function TeachTrickPanel() {
   }
 
   async function keep(): Promise<void> {
-    if (!learned || !companion) return;
+    if (!learned || !kid || !companion) return;
     try {
-      await saveTrick(companion.id, learned.record);
+      await saveTrick(kid.id, companion.id, learned.record);
       setLearned(null);
       setDescription("");
       setMessage(t("saved"));

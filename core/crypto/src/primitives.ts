@@ -28,6 +28,15 @@ export function sha256Digest(bytes: Uint8Array): Uint8Array {
   return sha256(bytes);
 }
 
+/** A random (v4) UUID from the platform's secure random source. */
+export function randomUuid(): string {
+  const b = randomBytes(16);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
 export const SYM_KEY_LENGTH = 32;
 export const XCHACHA_NONCE_LENGTH = 24;
 
