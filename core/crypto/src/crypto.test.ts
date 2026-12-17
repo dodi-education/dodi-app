@@ -136,7 +136,7 @@ describe("versioned field encryption", () => {
   it("throws on a tampered enc:v1 value (not silent passthrough)", () => {
     const enc = encryptField(key, "secret");
     const parts = enc.split(":");
-    parts[4] = parts[4].slice(0, -2) + "AA";
+    parts[4] = (parts[4].startsWith("A") ? "B" : "A") + parts[4].slice(1);
     expect(() => decryptField(key, parts.join(":"))).toThrow();
   });
 
