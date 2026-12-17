@@ -8,7 +8,6 @@ import {
   clampMemoryDossier,
   MEMORY_MAX_WORDS,
   parseMemoryOpsResponse,
-  parseMemoryUpdateResponse,
 } from "./memory-prompt";
 
 describe("buildMemoryUpdateInstruction", () => {
@@ -39,41 +38,6 @@ describe("buildMemoryUpdateInstruction", () => {
   });
 });
 
-describe("parseMemoryUpdateResponse", () => {
-  it("parses a plain JSON object", () => {
-    const res = parseMemoryUpdateResponse(
-      JSON.stringify({
-        memory: "## About\n- [2026-06-22] Loves mango",
-        stored: [{ observation: "mango", reason: "stated preference" }],
-        discarded: [],
-      }),
-    );
-    expect(res.memory).toContain("[2026-06-22]");
-    expect(res.stored).toHaveLength(1);
-    expect(res.discarded).toEqual([]);
-  });
-
-  it("parses JSON wrapped in markdown fences", () => {
-    const res = parseMemoryUpdateResponse(
-      '```json\n{"memory":"doc","stored":[],"discarded":[]}\n```',
-    );
-    expect(res.memory).toBe("doc");
-  });
-
-  it("falls back to the whole text when it is not valid JSON", () => {
-    const res = parseMemoryUpdateResponse("## About\n- just markdown");
-    expect(res.memory).toBe("## About\n- just markdown");
-    expect(res.stored).toEqual([]);
-    expect(res.discarded).toEqual([]);
-  });
-
-  it("defaults stored/discarded to arrays when absent", () => {
-    const res = parseMemoryUpdateResponse(JSON.stringify({ memory: "doc" }));
-    expect(res.stored).toEqual([]);
-    expect(res.discarded).toEqual([]);
-  });
-});
-
 describe("parseMemoryOpsResponse", () => {
   it("parses creates/reinforces/discards/dossier", () => {
     const res = parseMemoryOpsResponse(
@@ -96,11 +60,11 @@ describe("parseMemoryOpsResponse", () => {
         dossier: "## Interests\n- Loves mango",
       }),
     );
-    expect(res.creates).toHaveLength(1);
-    expect(res.creates[0].transcriptEntryIds).toEqual(["e1", "e2"]);
-    expect(res.reinforces[0].memoryId).toBe("m1");
-    expect(res.discards[0].transcriptEntryId).toBe("e4");
-    expect(res.dossier).toContain("Loves mango");
+    expect(res?.creates).toHaveLength(1);
+    expect(res?.creates[0].transcriptEntryIds).toEqual(["e1", "e2"]);
+    expect(res?.reinforces[0].memoryId).toBe("m1");
+    expect(res?.discards[0].transcriptEntryId).toBe("e4");
+    expect(res?.dossier).toContain("Loves mango");
   });
 
   it("drops creates without entry ids", () => {
@@ -110,8 +74,29 @@ describe("parseMemoryOpsResponse", () => {
         dossier: "d",
       }),
     );
-    expect(res.creates).toEqual([]);
+    expect(res?.creates).toEqual([]);
   });
+
+  it("parses JSON wrapped in markdown fences, and a dossier called memory", () => {
+    expect(parseMemoryOpsResponse('```json\n{"memory":"doc"}\n```')).toEqual({
+      creates: [],
+      reinforces: [],
+      discards: [],
+      dossier: "doc",
+    });
+  });
+
+  it("keeps code marks inside the dossier", () => {
+    const dossier = "Wrote ```print(1)``` today";
+    expect(parseMemoryOpsResponse(JSON.stringify({ dossier }))?.dossier).toBe(dossier);
+  });
+
+  it.each(["I can't help with that.", '{"dossier": "cut o', "## About\n- just markdown", "", "[]", "null", "{}", '{"error":"x"}'])(
+    "is null for anything else: %s",
+    (text) => {
+      expect(parseMemoryOpsResponse(text)).toBeNull();
+    },
+  );
 });
 
 describe("appendSourceCitations / applyDossierCitations", () => {

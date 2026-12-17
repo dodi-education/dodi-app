@@ -105,13 +105,6 @@ export interface MemoryOpsResult {
   dossier: string;
 }
 
-/** @deprecated legacy shape; prefer MemoryOpsResult */
-export interface MemoryUpdateResult {
-  memory: string;
-  stored: Array<{ observation: string; reason: string }>;
-  discarded: Array<{ observation: string; reason: string }>;
-}
-
 function asStringArray(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   return v.filter((x): x is string => typeof x === "string" && x.length > 0);
@@ -192,82 +185,34 @@ function parseDiscards(raw: unknown): MemoryDiscardOp[] {
   return out;
 }
 
-/** Parse the AI response into structured ops + dossier. */
-export function parseMemoryOpsResponse(text: string): MemoryOpsResult {
+function parseJson(text: string): unknown {
   try {
-    let jsonStr = text.trim();
-    const fenceMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fenceMatch) {
-      jsonStr = fenceMatch[1].trim();
-    }
-    const parsed: unknown = JSON.parse(jsonStr);
-    if (typeof parsed !== "object" || parsed === null) {
-      return emptyOps(text.trim());
-    }
-    const o = parsed as Record<string, unknown>;
-
-    // New schema
-    if ("dossier" in o || "creates" in o || "reinforces" in o || "discards" in o) {
-      const dossier =
-        typeof o.dossier === "string"
-          ? o.dossier
-          : typeof o.memory === "string"
-            ? o.memory
-            : "";
-      return {
-        creates: parseCreates(o.creates),
-        reinforces: parseReinforces(o.reinforces),
-        discards: parseDiscards(o.discards),
-        dossier: dossier.trim(),
-      };
-    }
-
-    // Legacy: { memory, stored, discarded } — map stored → creates without entry ids (empty creates)
-    if (typeof o.memory === "string") {
-      return {
-        creates: [],
-        reinforces: [],
-        discards: [],
-        dossier: o.memory.trim(),
-      };
-    }
+    return JSON.parse(text);
   } catch {
-    // graceful degradation
+    return null;
   }
-  return emptyOps(text.trim());
-}
-
-function emptyOps(dossier: string): MemoryOpsResult {
-  return { creates: [], reinforces: [], discards: [], dossier };
 }
 
 /**
- * @deprecated Use parseMemoryOpsResponse. Kept for existing tests/callers.
- * Maps legacy stored/discarded arrays; entry-linked ops are empty.
+ * Parse the AI response into structured ops + dossier. Null when it is anything
+ * else (a refusal, an answer that was cut off): such text must never be saved
+ * as the dossier, it would replace everything known about the child.
  */
-export function parseMemoryUpdateResponse(text: string): MemoryUpdateResult {
-  const ops = parseMemoryOpsResponse(text);
-  try {
-    let jsonStr = text.trim();
-    const fenceMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fenceMatch) jsonStr = fenceMatch[1].trim();
-    const parsed: unknown = JSON.parse(jsonStr);
-    if (typeof parsed === "object" && parsed !== null && "stored" in parsed) {
-      const p = parsed as {
-        memory?: string;
-        stored?: Array<{ observation: string; reason: string }>;
-        discarded?: Array<{ observation: string; reason: string }>;
-      };
-      return {
-        memory: typeof p.memory === "string" ? p.memory : ops.dossier,
-        stored: Array.isArray(p.stored) ? p.stored : [],
-        discarded: Array.isArray(p.discarded) ? p.discarded : [],
-      };
-    }
-  } catch {
-    /* fall through */
-  }
-  return { memory: ops.dossier, stored: [], discarded: [] };
+export function parseMemoryOpsResponse(text: string): MemoryOpsResult | null {
+  // The dossier may contain fences itself, so plain JSON comes first.
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const parsed = parseJson(text) ?? (fenced ? parseJson(fenced[1]) : null);
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const o = parsed as Record<string, unknown>;
+  // Some models call the dossier "memory", as an earlier prompt did.
+  if (!["dossier", "memory", "creates", "reinforces", "discards"].some((key) => key in o)) return null;
+  const dossier = typeof o.dossier === "string" ? o.dossier : typeof o.memory === "string" ? o.memory : "";
+  return {
+    creates: parseCreates(o.creates),
+    reinforces: parseReinforces(o.reinforces),
+    discards: parseDiscards(o.discards),
+    dossier: dossier.trim(),
+  };
 }
 
 /** Append `[source:memory_source_id]` citation markers to a dossier line / bullet. */

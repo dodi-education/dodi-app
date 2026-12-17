@@ -391,4 +391,33 @@ describe("runClientMemoryUpdate", () => {
     expect(ok).toBe(true);
     expect(invalidate).not.toHaveBeenCalled();
   });
+
+  describe("an answer that is not a memory update", () => {
+    const OLD = { ...KID, memory: "## Interests\n- Everything we know" };
+
+    beforeEach(() => {
+      loadOne.mockResolvedValue(OLD);
+      routeDodi({ transcripts: [day("t1", "2026-06-18", [KID_ENTRY])] });
+      provider.generateJson.mockRejectedValue(new SyntaxError("Unexpected token"));
+    });
+
+    it.each([
+      ["a refusal", "I'm sorry, I can't help with that."],
+      ["an answer that was cut off", '{"creates": [], "dossier": "## Interests\\n- Every'],
+      ["nothing", ""],
+      ["a list", "[]"],
+    ])("never replaces the memory: %s", async (_name, text) => {
+      provider.generateText.mockResolvedValue(text);
+      const isDone = await runClientMemoryUpdate("pid");
+      expect(syncCalls()).toEqual([]); // nothing written, the day stays open
+      expect(isDone).toBe(false);
+    });
+
+    it("never replaces the memory: JSON about something else", async () => {
+      provider.generateJson.mockResolvedValue({ error: "content policy" });
+      const isDone = await runClientMemoryUpdate("pid");
+      expect(syncCalls()).toEqual([]);
+      expect(isDone).toBe(false);
+    });
+  });
 });

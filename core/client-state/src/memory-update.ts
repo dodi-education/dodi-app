@@ -211,6 +211,7 @@ async function runMemoryUpdate(
     }
 
     const ops = parseMemoryOpsResponse(responseText);
+    if (!ops) return false; // not an update: the days stay open for another try
 
     // Filter ops to known ids
     const activeIds = new Set(activeMemories.map((m) => m.id));

@@ -125,7 +125,7 @@ Ignore unknown events. A comment line arrives every 30 seconds; after 90 seconds
 ## Updating the memory
 
 1. `POST https://ai.dodi.app/api/device/thinking-key` gives `{provider:"venice", apiKey, expiresAt}`, valid for about ten minutes. Use `models.thinking.model` at `https://api.venice.ai/api/v1/chat/completions`.
-2. Load the open days (`GET …/transcripts?status=open`) and the memories (`GET …/memories?status=active&includeSources=1`). Ask the model with `prompts.memory` as the system instruction. The question's layout and the answer's handling: `core/client-state/src/memory-update.ts`.
+2. Load the open days (`GET …/transcripts?status=open`) and the memories (`GET …/memories?status=active&includeSources=1`). Ask the model with `prompts.memory` as the system instruction. The question's layout and the answer's handling: `core/client-state/src/memory-update.ts`. An answer that isn't the JSON asked for (a refusal, cut off) is thrown away, never saved as the memory.
 3. `POST /api/kids/<id>/memory-sync`, everything in one transaction:
 
    ```jsonc
