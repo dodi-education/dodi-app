@@ -12,6 +12,11 @@ interface QrCodeProps {
   /** The text/URL to encode. Empty renders a blank placeholder. */
   value: string;
   size?: number;
+  /**
+   * For a small camera up close: square modules without gaps, less error
+   * correction (so fewer, larger modules) and no logo.
+   */
+  isPlain?: boolean;
 }
 
 /**
@@ -20,7 +25,7 @@ interface QrCodeProps {
  * (~30% recoverable) gives the center badge enough headroom that it never
  * breaks the code. `value` is typically a deep link (e.g. `…/friends?add=<code>`).
  */
-export function QrCode({ value, size = 200 }: QrCodeProps) {
+export function QrCode({ value, size = 200, isPlain = false }: QrCodeProps) {
   if (!value) {
     return (
       <span
@@ -30,7 +35,7 @@ export function QrCode({ value, size = 200 }: QrCodeProps) {
     );
   }
 
-  const qr = qrcode(0, "H");
+  const qr = qrcode(0, isPlain ? "M" : "H");
   qr.addData(value);
   qr.make();
   const count = qr.getModuleCount();
@@ -51,7 +56,7 @@ export function QrCode({ value, size = 200 }: QrCodeProps) {
   const dots: Array<{ x: number; y: number }> = [];
   for (let r = 0; r < count; r++) {
     for (let c = 0; c < count; c++) {
-      if (!qr.isDark(r, c) || isFinder(r, c)) continue;
+      if (!qr.isDark(r, c) || (!isPlain && isFinder(r, c))) continue;
       dots.push({ x: off + c * m, y: off + r * m });
     }
   }
@@ -61,6 +66,16 @@ export function QrCode({ value, size = 200 }: QrCodeProps) {
     { x: off + (count - 7) * m, y: off },
     { x: off, y: off + (count - 7) * m },
   ];
+
+  if (isPlain) {
+    return (
+      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} shapeRendering="crispEdges" className="block">
+        {dots.map((d, i) => (
+          <rect key={i} x={d.x} y={d.y} width={m} height={m} fill="#000" />
+        ))}
+      </svg>
+    );
+  }
 
   const center = size / 2;
   const badge = size * qrCode.badge;

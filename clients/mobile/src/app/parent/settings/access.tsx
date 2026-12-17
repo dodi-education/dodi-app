@@ -2,7 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 
 import { AccessSettings, type AccessResult } from "@/components/parent/access/access-settings";
 
-const RESULTS: readonly AccessResult[] = ["allowed", "allowedAgent", "declined"];
+const RESULTS: readonly AccessResult[] = ["allowedAgent", "declined"];
 
 /**
  * Settings > Access (web: parent/settings/access): everything that can open

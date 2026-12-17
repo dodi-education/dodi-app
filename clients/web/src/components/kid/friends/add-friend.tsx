@@ -19,7 +19,7 @@ import {
 } from "@/lib/friends";
 import { cn } from "@/lib/utils";
 
-import { QrCode } from "./qr-code";
+import { QrCode } from "@/components/shared/qr-code";
 import { QrScanner } from "./qr-scanner";
 
 type Seg = "code" | "scan" | "tag";

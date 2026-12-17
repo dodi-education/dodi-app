@@ -23,7 +23,8 @@ export async function GET(request: Request): Promise<Response> {
         deviceId: currentDevice,
       },
     );
-    return NextResponse.json({ clients });
+    // The account id is part of what a device's key is proven for.
+    return NextResponse.json({ clients, account_id: auth.accountId });
   } catch (error) {
     return serverErrorResponse(
       error,

@@ -1,6 +1,6 @@
 import { AccessSettings, type AccessResult } from "@/components/parent/access/access-settings";
 
-const RESULTS: readonly AccessResult[] = ["allowed", "allowedAgent", "declined"];
+const RESULTS: readonly AccessResult[] = ["allowedAgent", "declined"];
 
 interface AccessSettingsPageProps {
   /** `?result=` comes back from "Allow access" (/parent/authorize). */

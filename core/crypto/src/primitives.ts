@@ -14,6 +14,7 @@
  */
 import { xchacha20poly1305 } from "@noble/ciphers/chacha";
 import { hkdf } from "@noble/hashes/hkdf";
+import { hmac } from "@noble/hashes/hmac";
 import { sha256 } from "@noble/hashes/sha2";
 import { randomBytes } from "@noble/hashes/utils";
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
@@ -26,6 +27,11 @@ export { randomBytes };
 /** SHA-256 digest (fingerprints, not secrets). */
 export function sha256Digest(bytes: Uint8Array): Uint8Array {
   return sha256(bytes);
+}
+
+/** HMAC-SHA-256 (message authentication between two parties sharing `key`). */
+export function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
+  return hmac(sha256, key, message);
 }
 
 /** A random (v4) UUID from the platform's secure random source. */

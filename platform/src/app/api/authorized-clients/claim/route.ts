@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 
+import { normalizeAgentScopes } from "@dodi/protocol/agent-scopes";
+
 import { requireAuth } from "@/lib/resolve-auth";
 import { serviceDb } from "@/lib/db";
-import { claimClient, requestedScopes } from "@/services/authorized-clients";
+import { claimClient } from "@/services/authorized-clients";
 import { consumeRateLimit } from "@/services/rate-limits";
 
 /** Pairing codes are short, so guessing is throttled per account. */
 const CLAIM_LIMIT = { bucket: "device_claim", limit: 20, windowMs: 3_600_000 };
 
-/** User-authed: claim a pending robot or agent by pairing code; returns its KEM pubkey
- *  so the client can wrap the VMK to it before calling /activate, and for an
- *  agent the name and scopes it asks for (shown on the approval screen). */
+/** User-authed: claim a pending agent by pairing code; returns its KEM pubkey
+ *  so the client can wrap the VMK to it before calling /activate, the name and scopes it asks for (shown on the approval screen). */
 export async function POST(request: Request): Promise<Response> {
   const auth = await requireAuth(request, { roles: ["owner", "co_parent"] });
   if (auth instanceof Response) return auth;
@@ -42,7 +43,7 @@ export async function POST(request: Request): Promise<Response> {
       kemKeySignature: d.kem_key_signature,
       name: d.name,
       kind: d.kind,
-      requestedScopes: requestedScopes(d),
+      requestedScopes: normalizeAgentScopes(d.scopes),
     });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });

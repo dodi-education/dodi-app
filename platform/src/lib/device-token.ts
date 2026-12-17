@@ -72,12 +72,13 @@ export function verifyChallenge(nonce: string, deviceId: string): boolean {
   return !!p && p.t === "chal" && p.deviceId === deviceId;
 }
 
-export type DeviceKind = "robot" | "agent";
+const DEVICE_KINDS: readonly DeviceKind[] = ["robot", "explorer", "agent"];
+export type DeviceKind = "robot" | "explorer" | "agent";
 
 export function issueDeviceBearer(
   accountId: string,
   deviceId: string,
-  kind: DeviceKind = "robot",
+  kind: DeviceKind,
 ): string {
   return (
     BEARER_PREFIX +
@@ -97,11 +98,10 @@ export function verifyDeviceBearer(
 ): { accountId: string; deviceId: string; kind: DeviceKind } | null {
   if (!token.startsWith(BEARER_PREFIX)) return null;
   const p = open(token.slice(BEARER_PREFIX.length));
-  if (!p || p.t !== "dev") return null;
+  if (!p || p.t !== "dev" || !DEVICE_KINDS.includes(p.k as DeviceKind)) return null;
   return {
     accountId: String(p.accountId),
     deviceId: String(p.deviceId),
-    // Bearers issued before agents existed carry no kind: they are robots.
-    kind: p.k === "agent" ? "agent" : "robot",
+    kind: p.k as DeviceKind,
   };
 }

@@ -71,7 +71,7 @@ export async function GET(
   context: RouteContext,
 ): Promise<NextResponse> {
   const { id } = await context.params;
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { device: { kidId: id } });
   if (auth instanceof Response) return auth;
   const { accountId, db } = auth;
 

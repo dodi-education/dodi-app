@@ -65,6 +65,7 @@ export type Companion = Row<"companions">;
 export type CompanionInsert = Insert<"companions">;
 export type CompanionUpdate = Update<"companions">;
 export type CustomTrick = Row<"custom_tricks">;
+export type DeviceSetup = Row<"device_setups">;
 /** A family's own avatar or accessory (.glb sealed in glb_enc; name/meta sealed too). */
 export type CharacterAsset = Row<"character_assets">;
 export type CharacterAssetInsert = Insert<"character_assets">;

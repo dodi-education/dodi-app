@@ -22,7 +22,8 @@ const CreateKidSchema = z.object({
 export async function GET(request: Request): Promise<NextResponse> {
   // Agents and scoped members get a projection (ids, plus sealed
   // name/birthdate with kids:basic, memory with kids:memory).
-  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any" });
+  // A dodi device gets the kids it was allowed.
+  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "any" });
   if (auth instanceof Response) return auth;
   const { accountId, db } = auth;
 
@@ -35,7 +36,8 @@ export async function GET(request: Request): Promise<NextResponse> {
       );
     }
     const kids = await listKids(db, accountId);
-    return NextResponse.json(kids);
+    const { kidIds } = auth;
+    return NextResponse.json(kidIds ? kids.filter((kid) => kidIds.includes(kid.id)) : kids);
   } catch (error) {
     return serverErrorResponse(error, "Failed to fetch kids", "api/kids#GET", {
       accountId,

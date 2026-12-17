@@ -1,3 +1,5 @@
+import { sql, type ExpressionBuilder } from "kysely";
+
 import { generateSocialId } from "@dodi/crypto/social-id";
 import {
   normalizeAgentScopes,
@@ -9,6 +11,7 @@ import type {
   AuthorizedClientKind,
   AuthorizedClientStatus,
   AuthorizedClientUpdate,
+  Database,
 } from "@dodi/types/database";
 
 import type { Db } from "@/lib/db";
@@ -18,10 +21,12 @@ import { removeDeviceWrap } from "./vault-keys";
 
 /**
  * Everything that can open a family's vault (authorized_clients): browsers and
- * the app (registered when they add their own vault wrap), the robot and
- * agents (paired: enroll → the parent claims the code → activate). The wraps
- * themselves live in accounts.vault_keys, joined by device_id; revoking a
- * client drops its wrap, its status and its login session in one step.
+ * the app (registered when they add their own vault wrap), agents (paired:
+ * enroll → the parent claims the code → activate) and dodi devices (robot and
+ * explorer, paired through services/device-setups). The wraps themselves live
+ * in accounts.vault_keys, joined by device_id, except an explorer's, which is
+ * of one kid's key and sits in its row; revoking a client drops its wrap, its
+ * status and its login session in one step.
  */
 
 export interface EnrollInput {
@@ -31,9 +36,7 @@ export interface EnrollInput {
   /** The device's signature binding its KEM key to its signing key (see agent-key). */
   kemKeySignature?: string | null;
   name?: string | null;
-  /** "agent" for the dodi CLI; robots omit it. */
-  kind?: "robot" | "agent";
-  /** Agent only: the scopes the CLI asks for (the parent may narrow them). */
+  /** The scopes the CLI asks for (the parent may narrow them). */
   scopes?: readonly string[];
 }
 
@@ -74,6 +77,20 @@ function studioGrant(
   };
 }
 
+/** The kids a dodi device may reach, the one it was set up for first. */
+function kidIds(eb: ExpressionBuilder<Database, "authorized_clients">) {
+  return eb
+    .selectFrom("authorized_client_kids")
+    .select(
+      sql<string[]>`coalesce(array_agg(authorized_client_kids.kid_id::text
+        order by authorized_client_kids.is_default desc, authorized_client_kids.created_at), '{}')`.as("ids"),
+    )
+    .whereRef("authorized_client_kids.client_id", "=", "authorized_clients.id")
+    .$asScalar()
+    .$notNull()
+    .as("kid_ids");
+}
+
 /** The longest an agent connection may live, in days. */
 export const MAX_AGENT_EXPIRY_DAYS = 365;
 
@@ -83,7 +100,7 @@ export interface AuthorizedClientView {
   id: string;
   kind: AuthorizedClientKind;
   status: AuthorizedClientStatus;
-  /** Agents and robots: the name they enrolled with. */
+  /** Agents and dodi devices: the name they enrolled with. */
   name: string | null;
   /** Browsers and the app: "Firefox on Linux". */
   label: string | null;
@@ -97,15 +114,21 @@ export interface AuthorizedClientView {
   is_current: boolean;
   /** Browsers and apps: the email of the person whose device it is. */
   user_email: string | null;
+  /** Dodi devices: the kids it may reach, the one it was set up for first. */
+  kid_ids: string[];
+  /** Dodi devices: which key the parent's app verified (sealed under the family key). */
+  trust_enc: string | null;
+  device_id: string | null;
+  /** Explorers: the label of the kid's key it was handed last. */
+  kid_key_id: string | null;
 }
 
-/** Create a pending (unclaimed) robot or agent with a short pairing code. Service-role. */
+/** Create a pending (unclaimed) agent with a short pairing code. Service-role. */
 export async function createPendingClient(
   db: Db,
   input: EnrollInput,
 ): Promise<{ id: string; pairingCode: string }> {
   const pairingCode = generateSocialId(8);
-  const kind = input.kind ?? "robot";
   const { id } = await db
     .insertInto("authorized_clients")
     .values({
@@ -116,15 +139,15 @@ export async function createPendingClient(
       name: input.name?.slice(0, 80) ?? null,
       status: "pending",
       pairing_code: pairingCode,
-      kind,
-      scopes: kind === "agent" ? normalizeAgentScopes(input.scopes ?? []) : [],
+      kind: "agent",
+      scopes: normalizeAgentScopes(input.scopes ?? []),
     })
     .returning("id")
     .executeTakeFirstOrThrow();
   return { id, pairingCode };
 }
 
-/** Claim a pending robot or agent by pairing code, binding it to the account. Service-role. */
+/** Claim a pending agent by pairing code, binding it to the account. Service-role. */
 export async function claimClient(
   db: Db,
   pairingCode: string,
@@ -147,16 +170,8 @@ export async function claimClient(
     .executeTakeFirstOrThrow();
 }
 
-/** The agent scopes the parent sees on the approval screen, for a claimed agent. */
-export function requestedScopes(
-  client: Pick<AuthorizedClient, "kind" | "scopes">,
-): AgentScope[] {
-  return client.kind === "agent" ? normalizeAgentScopes(client.scopes) : [];
-}
-
 /**
- * Activate a claimed robot or agent. An agent needs the parent's grant: the
- * granted scopes are intersected with what the CLI asked for (a parent can
+ * Activate a claimed agent with the parent's grant: the granted scopes are intersected with what the CLI asked for (a parent can
  * narrow a request, never widen it) and the expiry is stamped from now.
  */
 export async function activateClient(
@@ -174,36 +189,33 @@ export async function activateClient(
     .executeTakeFirst();
   if (!client || client.status !== "pending")
     throw new Error("No pending client to activate");
-  if (client.kind !== "robot" && client.kind !== "agent")
-    throw new Error("Only paired clients are activated");
+  if (client.kind !== "agent") throw new Error("Only agents are activated");
 
   const update: AuthorizedClientUpdate = {
     status: "active",
     enrolled_at: now.toISOString(),
   };
-  if (client.kind === "agent") {
-    if (!grant) throw new Error("An agent needs the granted scopes and expiry");
-    const requested = new Set(client.scopes);
-    Object.assign(
-      update,
-      studioGrant(
-        normalizeAgentScopes(grant.scopes).filter((s) => requested.has(s)),
-        grant.providerKeysSealed,
-        now,
-      ),
-    );
-    const days = grant.expiresInDays;
-    if (
-      days != null &&
-      (!Number.isInteger(days) || days < 1 || days > MAX_AGENT_EXPIRY_DAYS)
-    ) {
-      throw new Error(`Expiry must be 1 to ${MAX_AGENT_EXPIRY_DAYS} days`);
-    }
-    update.expires_at =
-      days == null
-        ? null
-        : new Date(now.getTime() + days * 86_400_000).toISOString();
+  if (!grant) throw new Error("An agent needs the granted scopes and expiry");
+  const requested = new Set(client.scopes);
+  Object.assign(
+    update,
+    studioGrant(
+      normalizeAgentScopes(grant.scopes).filter((s) => requested.has(s)),
+      grant.providerKeysSealed,
+      now,
+    ),
+  );
+  const days = grant.expiresInDays;
+  if (
+    days != null &&
+    (!Number.isInteger(days) || days < 1 || days > MAX_AGENT_EXPIRY_DAYS)
+  ) {
+    throw new Error(`Expiry must be 1 to ${MAX_AGENT_EXPIRY_DAYS} days`);
   }
+  update.expires_at =
+    days == null
+      ? null
+      : new Date(now.getTime() + days * 86_400_000).toISOString();
   return db
     .updateTable("authorized_clients")
     .set(update)
@@ -352,6 +364,7 @@ export async function listAuthorizedClients(
   const rows = await db
     .selectFrom("authorized_clients")
     .selectAll()
+    .select(kidIds)
     .where("account_id", "=", accountId)
     .where("status", "!=", "revoked")
     .orderBy("created_at", "desc")
@@ -405,6 +418,12 @@ export async function listAuthorizedClients(
         (current.deviceId != null && row.device_id === current.deviceId) ||
         (current.sessionId != null && row.session_id === current.sessionId),
       user_email: row.user_id ? (emailOf.get(row.user_id) ?? null) : null,
+      kid_ids: row.kid_ids,
+      trust_enc: row.trust_enc,
+      device_id: row.trust_enc ? row.device_id : null,
+      kid_key_id: row.kid_key_wrap
+        ? (JSON.parse(row.kid_key_wrap) as { key_id: string }).key_id
+        : null,
     };
   });
   for (const session of sessions) {
@@ -422,6 +441,10 @@ export async function listAuthorizedClients(
       has_vault_access: false,
       is_current: current.sessionId === session.id,
       user_email: emailOf.get(session.user_id) ?? null,
+      kid_ids: [],
+      trust_enc: null,
+      device_id: null,
+      kid_key_id: null,
     });
   }
   return clients;
@@ -478,7 +501,7 @@ export async function revokeClient(
   }
   await db
     .updateTable("authorized_clients")
-    .set({ status: "revoked", session_id: null })
+    .set({ status: "revoked", session_id: null, kid_key_wrap: null })
     .where("id", "=", id)
     .where("account_id", "=", accountId)
     .execute();
@@ -496,8 +519,8 @@ export async function revokeClient(
   };
 }
 
-/** An agent disconnecting itself: the same one-step revoke, found by its device id. */
-export async function revokeOwnAgent(
+/** An agent or dodi device disconnecting itself: the same one-step revoke, found by its device id. */
+export async function revokeOwnDevice(
   db: Db,
   serviceDb: Db,
   accountId: string,
@@ -508,9 +531,39 @@ export async function revokeOwnAgent(
     .select("id")
     .where("device_id", "=", deviceId)
     .where("account_id", "=", accountId)
-    .where("kind", "=", "agent")
+    .where("kind", "in", ["robot", "explorer", "agent"])
     .executeTakeFirst();
   if (row) await revokeClient(db, serviceDb, accountId, row.id);
+}
+
+export interface DeviceSelf {
+  kind: AuthorizedClientKind;
+  name: string | null;
+  /** The one it was set up for first. */
+  kid_ids: readonly string[];
+  /** Explorer: { key_id, wrap, proof }, its kid's key wrapped to it. */
+  kid_key: unknown;
+}
+
+/** What a dodi device is told about itself. */
+export async function getDeviceSelf(
+  db: Db,
+  accountId: string,
+  deviceId: string,
+  kidIds: readonly string[],
+): Promise<DeviceSelf> {
+  const row = await db
+    .selectFrom("authorized_clients")
+    .select(["kind", "name", "kid_key_wrap"])
+    .where("device_id", "=", deviceId)
+    .where("account_id", "=", accountId)
+    .executeTakeFirstOrThrow();
+  return {
+    kind: row.kind,
+    name: row.name,
+    kid_ids: kidIds,
+    kid_key: row.kid_key_wrap ? (JSON.parse(row.kid_key_wrap) as unknown) : null,
+  };
 }
 
 /**
@@ -522,12 +575,15 @@ export async function getActiveDeviceClient(
   db: Db,
   accountId: string,
   deviceId: string,
-  kind: "robot" | "agent",
+  kind: "robot" | "explorer" | "agent",
   now: Date = new Date(),
-): Promise<Pick<AuthorizedClient, "id" | "scopes" | "name"> | null> {
+): Promise<
+  (Pick<AuthorizedClient, "id" | "scopes" | "name"> & { kid_ids: string[] }) | null
+> {
   const row = await db
     .selectFrom("authorized_clients")
     .select(["id", "scopes", "name"])
+    .select(kidIds)
     .where("device_id", "=", deviceId)
     .where("account_id", "=", accountId)
     .where("kind", "=", kind)
@@ -543,7 +599,7 @@ export async function getActiveDeviceClient(
 }
 
 /**
- * An active, unexpired robot or agent by its device id (for challenge/token:
+ * An active, unexpired dodi device or agent by its device id (for challenge/token:
  * browsers and the app never get device bearers). Service-role.
  */
 export async function getActivePairedClient(
@@ -556,7 +612,7 @@ export async function getActivePairedClient(
     .selectAll()
     .where("device_id", "=", deviceId)
     .where("status", "=", "active")
-    .where("kind", "in", ["robot", "agent"])
+    .where("kind", "in", ["robot", "explorer", "agent"])
     .where((eb) =>
       eb.or([
         eb("expires_at", "is", null),
@@ -578,4 +634,16 @@ export async function touchLastSeen(db: Db, id: string): Promise<void> {
   } catch {
     // Ignored on purpose.
   }
+}
+
+/** Whether a paired device was revoked, as opposed to never having existed. */
+export async function wasDeviceRevoked(db: Db, deviceId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("authorized_clients")
+    .select("id")
+    .where("device_id", "=", deviceId)
+    .where("status", "=", "revoked")
+    .where("kind", "in", ["robot", "explorer"])
+    .executeTakeFirst();
+  return row !== undefined;
 }

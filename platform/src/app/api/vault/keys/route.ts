@@ -20,7 +20,7 @@ import { requireAuth } from "@/lib/resolve-auth";
 import { createLogger } from "@/logger";
 import { claimAccountNpub } from "@/services/accounts";
 import {
-  agentVaultKeys,
+  deviceVaultKeys,
   getStoredVaultKeys,
   setStoredVaultKeys,
 } from "@/services/vault-keys";
@@ -29,8 +29,9 @@ import type { StoredVaultKeys } from "@dodi/vault";
 const log = createLogger("vault-keys");
 
 export async function GET(request: Request): Promise<NextResponse> {
-  // Agents read only their own wrap (see agentVaultKeys); PUT stays user-only.
-  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any" });
+  // Agents and the robot read only their own wrap (see deviceVaultKeys); PUT
+  // stays user-only. An explorer has no wrap of the family key.
+  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "robot" });
   if (auth instanceof Response) return auth;
   const { accountId, db } = auth;
   if (auth.via === "user" && auth.role !== "owner") {
@@ -43,7 +44,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   try {
     const stored = await getStoredVaultKeys(db, accountId);
     const vaultKeys =
-      auth.via === "agent" ? agentVaultKeys(stored, auth.deviceId ?? "") : stored;
+      auth.via === "user" ? stored : deviceVaultKeys(stored, auth.deviceId ?? "");
     return NextResponse.json({ vaultKeys });
   } catch (error) {
     logServerError("api/vault/keys#GET", error, {

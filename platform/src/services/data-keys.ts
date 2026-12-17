@@ -57,6 +57,26 @@ export async function listDataKeys(
   }));
 }
 
+/** The keys of these kids and of the personas their companions use: what a robot may open. */
+export async function listDataKeysForKids(
+  db: Db,
+  accountId: string,
+  kidIds: readonly string[],
+): Promise<StoredDataKey[]> {
+  if (kidIds.length === 0) return [];
+  const [keys, used] = await Promise.all([
+    listDataKeys(db, accountId),
+    db
+      .selectFrom("companions")
+      .select("persona_id")
+      .where("account_id", "=", accountId)
+      .where("kid_id", "in", [...kidIds])
+      .execute(),
+  ]);
+  const subjects = new Set([...kidIds, ...used.map((c) => c.persona_id)]);
+  return keys.filter((key) => subjects.has(key.subject_id));
+}
+
 /** A client's new key: the label and the sealed key. */
 export type NewDataKey = Pick<StoredDataKey, "id" | "key_enc">;
 

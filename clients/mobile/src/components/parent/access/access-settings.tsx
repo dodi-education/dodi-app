@@ -21,15 +21,16 @@ import { AccessKeyDialog } from "./access-key-dialog";
 import { AgentStarter } from "./agent-starter";
 import { ClientSection } from "./client-section";
 import { ConnectCodeForm } from "./connect-code-form";
+import { DeviceSection } from "./device-section";
 import { PeopleSection } from "./people-section";
 
 /** What "Allow access" reports back after the parent decided (`result` param). */
-export type AccessResult = "allowed" | "allowedAgent" | "declined";
+export type AccessResult = "allowedAgent" | "declined";
 
 /**
  * Settings > Access (web: access/access-settings): the family's people, then
  * everything that can open the family vault, in the web's order (agents and
- * access keys with Get started, robot, this device, browsers and apps), each
+ * access keys with Get started, dodi devices, this device, browsers and apps), each
  * with its status and a one-step Revoke. Revoking this very app signs it out.
  * A scoped family member sees the people only.
  */
@@ -110,15 +111,7 @@ export function AccessSettings({ result }: { result: AccessResult | null }) {
       </ClientSection>
       <AccessKeyDialog isOpen={isKeyDialogOpen} onClose={() => setIsKeyDialogOpen(false)} onCreated={() => void reload()} />
       <AgentStarter />
-      <ClientSection
-        title={t("robotTitle")}
-        desc={t("robotDesc")}
-        clients={groups?.robots ?? null}
-        emptyText={t("robotEmpty")}
-        {...rowProps}
-      >
-        <ConnectCodeForm label={t("connectRobot")} />
-      </ClientSection>
+      <DeviceSection devices={groups?.devices ?? null} onChanged={() => void reload()} onNotice={setNotice} />
       <ClientSection
         title={t("thisDeviceTitle")}
         clients={groups ? (groups.current ? [groups.current] : []) : null}

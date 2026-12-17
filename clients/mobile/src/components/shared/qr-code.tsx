@@ -7,21 +7,26 @@ interface QrCodeProps {
   /** The text/URL to encode. Empty renders a blank placeholder. */
   value: string;
   size?: number;
+  /**
+   * For a small camera up close: square modules without gaps, less error
+   * correction (so fewer, larger modules) and no logo.
+   */
+  isPlain?: boolean;
   /** What it is, for screen readers (the code itself is not read out). */
   accessibilityLabel: string;
 }
 
 /**
- * A real, scannable QR code in dodi's style (web: components/kid/friends/qr-code):
+ * A real, scannable QR code in dodi's style (web: components/shared/qr-code):
  * rounded data dots, rounded finder eyes and the dodi head as the center logo.
  * Error-correction level H (~30% recoverable) leaves room for the badge.
  */
-export function QrCode({ value, size = 200, accessibilityLabel }: QrCodeProps) {
+export function QrCode({ value, size = 200, isPlain = false, accessibilityLabel }: QrCodeProps) {
   if (!value) {
     return <View className={qrCode.placeholder} style={{ width: size, height: size }} />;
   }
 
-  const qr = createQr(0, "H");
+  const qr = createQr(0, isPlain ? "M" : "H");
   qr.addData(value);
   qr.make();
   const count = qr.getModuleCount();
@@ -40,7 +45,7 @@ export function QrCode({ value, size = 200, accessibilityLabel }: QrCodeProps) {
   const dots: { x: number; y: number }[] = [];
   for (let r = 0; r < count; r++) {
     for (let c = 0; c < count; c++) {
-      if (!qr.isDark(r, c) || isFinder(r, c)) continue;
+      if (!qr.isDark(r, c) || (!isPlain && isFinder(r, c))) continue;
       dots.push({ x: off + c * m, y: off + r * m });
     }
   }
@@ -50,6 +55,19 @@ export function QrCode({ value, size = 200, accessibilityLabel }: QrCodeProps) {
     { x: off + (count - 7) * m, y: off },
     { x: off, y: off + (count - 7) * m },
   ];
+
+  if (isPlain) {
+    return (
+      <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+        <Svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}>
+          {dots.map((d, i) => (
+            // A hair larger than a module, so no seams show between them.
+            <Rect key={i} x={d.x} y={d.y} width={m + 0.2} height={m + 0.2} fill="#000" />
+          ))}
+        </Svg>
+      </View>
+    );
+  }
 
   const center = size / 2;
   const badge = size * qrCode.badge;
@@ -98,7 +116,7 @@ export function QrCode({ value, size = 200, accessibilityLabel }: QrCodeProps) {
         }}
       >
         <Image
-          source={require("../../../../assets/images/dodi-head-active.png")}
+          source={require("../../../assets/images/dodi-head-active.png")}
           accessibilityElementsHidden
           importantForAccessibility="no"
           resizeMode="contain"

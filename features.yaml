@@ -433,14 +433,14 @@ features:
 
   - id: settings.access
     area: settings
-    title: "Access: the browsers, app, robot, agents and access keys that can open the vault, with one-step revoke"
+    title: "Access: the browsers, app, dodi devices, agents and access keys that can open the vault, with one-step revoke"
     web: done
     mobile: done
     core: [client-state, protocol, vault]
     notes: >-
       One list from GET /api/authorized-clients, grouped by groupAccess (this
-      device, browsers and apps, robot, agents). Revoking this client signs it
-      out. "Connect a robot" / "Connect an agent" open parent.authorize; access
+      device, browsers and apps, dodi devices, agents). Revoking this client signs
+      it out. "Connect an agent" opens parent.authorize; access
       keys are created here after the account password. The old Devices and
       Agents pages redirect here (an old ?code= link to /parent/authorize).
       Logic in core/client-state/src/authorized-clients.ts.
@@ -453,24 +453,49 @@ features:
 
   - id: parent.authorize
     area: parent
-    title: Allow access (approve a robot or agent from its code, with the account password)
+    title: Allow access (approve an agent from its code)
     web: done
     mobile: done
     core: [client-state, protocol, vault]
     notes: >-
-      Robots and the dodi CLI print <app>/authorize?code=...; that short path
+      The dodi CLI prints <app>/authorize?code=...; that short path
       redirects to /parent/authorize (behind the vault and PIN gates), and the
       web middleware keeps ?code= through login. The card shows name and
-      fingerprint, and for an agent the scopes (kids:memory off by default) and
-      expiry. Before the vault key is wrapped, the device's signature binding
-      its KEM key to the fingerprinted signing key is verified (agents must
-      send it; an unsigned robot may still pair).
+      fingerprint, the scopes (kids:memory off by default) and expiry. Before
+      the vault key is wrapped, the agent's signature binding its KEM key to
+      the fingerprinted signing key is verified.
     web_paths:
       - "clients/web/src/app/parent/authorize/page.tsx"
       - "clients/web/src/app/authorize/page.tsx"
     mobile_paths:
       - "clients/mobile/src/app/parent/authorize.tsx"
       - "clients/mobile/src/app/authorize.tsx"
+
+  - id: settings.devices
+    area: settings
+    title: "dodi devices: add a dodi-bot or a dodi without a screen with a code, choose its children, remove it (also when lost), add Wi-Fi"
+    web: done
+    mobile: done
+    core: [client-state, protocol, vault]
+    notes: >-
+      A section of Settings > Access, hidden until the platform allows a kind
+      of device (platform_config device_pairing). The app draws the code, the
+      device redeems it; a dodi without a screen scans a QR code that also holds
+      the Wi-Fi (never saved or sent), a dodi-bot gets a typed code. Protocol in
+      core/protocol/src/device-pairing.ts, flow in
+      core/client-state/src/device-pairing.ts and device-setup-flow.ts.
+    web_paths:
+      - "clients/web/src/components/parent/access/device-section.tsx"
+      - "clients/web/src/components/parent/access/add-device-dialog.tsx"
+      - "clients/web/src/components/parent/access/device-kids-dialog.tsx"
+      - "clients/web/src/components/parent/access/remove-device-dialog.tsx"
+      - "clients/web/src/components/parent/access/wifi-code-dialog.tsx"
+    mobile_paths:
+      - "clients/mobile/src/components/parent/access/device-section.tsx"
+      - "clients/mobile/src/components/parent/access/add-device-dialog.tsx"
+      - "clients/mobile/src/components/parent/access/device-kids-dialog.tsx"
+      - "clients/mobile/src/components/parent/access/remove-device-dialog.tsx"
+      - "clients/mobile/src/components/parent/access/wifi-code-dialog.tsx"
 
   - id: settings.family-members
     area: settings

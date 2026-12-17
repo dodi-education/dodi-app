@@ -10,8 +10,9 @@
  * left as it is and counted.
  *
  * The same steps replace a key: after a device that held a kid's key was lost,
- * `replaceKidKey` draws new keys for the kid and the personas it uses, and what
- * was sealed under the old ones moves over.
+ * `replaceKidKey` draws new keys for the kid and the personas it uses, hands the
+ * kid's other explorers the new one, and moves over what was sealed under the
+ * old ones. Remove the lost device first, or it gets the new key too.
  */
 import { sha256Digest, utf8ToBytes } from "@dodi/crypto";
 import type { Kid, Persona } from "@dodi/types/database";
@@ -23,6 +24,7 @@ import type {
 } from "@dodi/vault";
 
 import type { ConnectivityStore } from "./connectivity-store";
+import { refreshExplorerKeys } from "./device-pairing";
 import { jsonInit } from "./flow-error";
 import type { KidStore } from "./kid-store";
 import type { PlatformApi } from "./platform";
@@ -182,6 +184,7 @@ export function createKeyConversion(deps: KeyConversionDeps): KeyConversion {
         if (!session.currentKeyId(subject.kind, subject.id)) await addKey(session, subject);
       }
       await grantPersonas(session);
+      await refreshExplorerKeys(api, session);
       let moved = 0;
       let skipped = 0;
       for (const subject of subjects) {

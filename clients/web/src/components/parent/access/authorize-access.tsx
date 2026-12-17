@@ -16,7 +16,7 @@ import {
 import { sectionMessage } from "@dodi/ui-recipes";
 
 /**
- * "Allow access" (/parent/authorize?code=…): looks the robot's or agent's code
+ * "Allow access" (/parent/authorize?code=…): looks the agent's code
  * up, then shows its card. Without a code (or after a failed lookup) it asks
  * for one. Deciding returns to Settings > Access.
  */
@@ -39,7 +39,7 @@ export function AuthorizeAccess({ code }: { code: string }) {
   }, [code, t]);
 
   function handleDone(isAllowed: boolean) {
-    const result = !isAllowed ? "declined" : request?.kind === "agent" ? "allowedAgent" : "allowed";
+    const result = isAllowed ? "allowedAgent" : "declined";
     router.replace(`/parent/settings/access?result=${result}`);
   }
 

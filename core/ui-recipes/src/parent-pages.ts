@@ -232,6 +232,10 @@ export const access = {
   code: "rounded-md bg-muted px-2.5 py-1.5 font-mono text-sm tracking-wider",
   /** A copyable value (starter prompt, access key). */
   copyText: "rounded-md bg-muted px-3 py-2.5 font-mono text-[13px] leading-relaxed",
+  /** A pairing code to type on a device. */
+  pairingCode: "rounded-md bg-muted px-3 py-4 text-center font-mono text-2xl font-semibold tracking-widest",
+  /** A QR code for a device: on white, whatever the theme. */
+  qr: "items-center justify-center rounded-md bg-white p-2",
   /** A row's kind icon circle (icon in primary). */
   icon: "size-[34px] shrink-0 items-center justify-center rounded-full bg-primary-soft",
   webIcon: "flex text-primary",

@@ -84,11 +84,11 @@ export async function appendDeviceWrap(
 }
 
 /**
- * The part of the vault-keys blob an agent device may see: its own wrap and
+ * The part of the vault-keys blob an agent or the robot may see: its own wrap and
  * the check record. Never the password wrap (an offline guessing target) or
  * the other devices' wraps.
  */
-export function agentVaultKeys(
+export function deviceVaultKeys(
   keys: StoredVaultKeys | null,
   deviceId: string,
 ): StoredVaultKeys | null {

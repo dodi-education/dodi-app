@@ -3,16 +3,25 @@ import { NextResponse } from "next/server";
 import { serviceDb } from "@/lib/db";
 import { serverErrorResponse } from "@/lib/error-logs";
 import { requireAuth } from "@/lib/resolve-auth";
-import { revokeOwnAgent } from "@/services/authorized-clients";
+import { getDeviceSelf, revokeOwnDevice } from "@/services/authorized-clients";
 
-/** Agent: what this connection is and was granted (`dodi whoami`). */
+/**
+ * An agent or dodi device: what this connection is. An agent gets its grant
+ * (`dodi whoami`), a device its kids and, for an explorer, its kid's key (a new
+ * one after the parent replaced it).
+ */
 export async function GET(request: Request): Promise<Response> {
-  const auth = await requireAuth(request, { agentScope: "any" });
+  const auth = await requireAuth(request, { agentScope: "any", device: "any" });
   if (auth instanceof Response) return auth;
-  if (auth.via !== "agent" || !auth.deviceId) {
+  if (auth.via === "user" || !auth.deviceId) {
     return NextResponse.json(
-      { error: "Only an agent connection has a self" },
+      { error: "Only a device connection has a self" },
       { status: 400 },
+    );
+  }
+  if (auth.via !== "agent") {
+    return NextResponse.json(
+      await getDeviceSelf(auth.db, auth.accountId, auth.deviceId, auth.kidIds ?? []),
     );
   }
   const [client, account] = await Promise.all([
@@ -43,21 +52,21 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 /**
- * Agent: disconnect itself (`dodi logout`). The same one-step revoke a parent
- * does: the vault wrap goes first, so the keys left on the agent's machine
- * stop working.
+ * An agent (`dodi logout`) or dodi device disconnects itself. The same
+ * one-step revoke a parent does: the vault wrap goes first, so the keys left
+ * on the machine stop working.
  */
 export async function DELETE(request: Request): Promise<Response> {
-  const auth = await requireAuth(request, { agentScope: "any" });
+  const auth = await requireAuth(request, { agentScope: "any", device: "any" });
   if (auth instanceof Response) return auth;
-  if (auth.via !== "agent" || !auth.deviceId) {
+  if (auth.via === "user" || !auth.deviceId) {
     return NextResponse.json(
-      { error: "Only an agent connection can disconnect itself" },
+      { error: "Only a device connection can disconnect itself" },
       { status: 400 },
     );
   }
   try {
-    await revokeOwnAgent(auth.db, serviceDb, auth.accountId, auth.deviceId);
+    await revokeOwnDevice(auth.db, serviceDb, auth.accountId, auth.deviceId);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return serverErrorResponse(

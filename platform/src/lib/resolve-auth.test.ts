@@ -136,25 +136,44 @@ describe("resolveAuth for agents", () => {
   });
 });
 
-describe("resolveAuth for robots", () => {
-  const robotToken = () => issueDeviceBearer("acc-1", "robot-1");
+describe("resolveAuth for dodi devices", () => {
+  const row = (...kid_ids: string[]) => ({ id: "d", scopes: [], name: "x", kid_ids });
+  const token = (kind: "robot" | "explorer") => issueDeviceBearer("acc-1", "dev-1", kind);
 
-  it("checks the robot's row on every request and stays inside the family's rows (RLS)", async () => {
-    getActiveDeviceClientMock.mockResolvedValue({ id: "d", scopes: [], name: "x" });
-    const robot = await resolveAuth(requestWith(robotToken()));
-    expect(getActiveDeviceClientMock).toHaveBeenCalledWith(
-      { role: "service" },
-      "acc-1",
-      "robot-1",
-      "robot",
-    );
-    expect(robot).toMatchObject({ via: "robot", scopes: null, deviceId: "robot-1" });
+  it("checks the device's row on every request and stays inside the family's rows (RLS)", async () => {
+    getActiveDeviceClientMock.mockResolvedValue(row("mia"));
+    const robot = await resolveAuth(requestWith(token("robot")), { device: "any" });
+    expect(getActiveDeviceClientMock).toHaveBeenCalledWith({ role: "service" }, "acc-1", "dev-1", "robot");
+    expect(robot).toMatchObject({ via: "robot", scopes: null, deviceId: "dev-1", kidIds: ["mia"] });
     expect(robot.db).toMatchObject({ role: "scoped", accountId: "acc-1" });
   });
 
-  it("is a 401 on the very next request after the robot was removed", async () => {
+  it("is refused by every route that does not let devices in", async () => {
+    getActiveDeviceClientMock.mockResolvedValue(row("mia"));
+    for (const kind of ["robot", "explorer"] as const) {
+      for (const options of [{}, { agentScope: "any" }, { roles: ["owner"] }, { memberScope: "any" }] as const) {
+        const res = await requireAuth(requestWith(token(kind)), options);
+        expect((res as Response).status).toBe(403);
+      }
+    }
+  });
+
+  it("reaches only the kids it was allowed", async () => {
+    getActiveDeviceClientMock.mockResolvedValue(row("mia", "ben"));
+    const reach = (kidId: string) => resolveAuth(requestWith(token("explorer")), { device: { kidId } });
+    await expect(reach("ben")).resolves.toMatchObject({ via: "explorer" });
+    await expect(reach("zoe")).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("keeps the hub's routes closed to explorers", async () => {
+    getActiveDeviceClientMock.mockResolvedValue(row("mia"));
+    await expect(resolveAuth(requestWith(token("explorer")), { device: "robot" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(resolveAuth(requestWith(token("robot")), { device: "robot" })).resolves.toMatchObject({ via: "robot" });
+  });
+
+  it("is a 401 on the very next request after the device was removed", async () => {
     getActiveDeviceClientMock.mockResolvedValue(null);
-    const res = await requireAuth(requestWith(robotToken()));
+    const res = await requireAuth(requestWith(token("explorer")), { device: "any" });
     expect((res as Response).status).toBe(401);
     expect(await (res as Response).json()).toMatchObject({ code: "DEVICE_UNPAIRED" });
   });

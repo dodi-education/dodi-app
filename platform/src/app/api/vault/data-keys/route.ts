@@ -16,6 +16,7 @@ import {
   areDataKeysEnabled,
   createDataKey,
   listDataKeys,
+  listDataKeysForKids,
 } from "@/services/data-keys";
 
 /**
@@ -29,11 +30,13 @@ function readableKinds(auth: AuthContext): Array<"kid" | "persona"> {
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any" });
+  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "robot" });
   if (auth instanceof Response) return auth;
   try {
     const [keys, isEnabled] = await Promise.all([
-      listDataKeys(auth.db, auth.accountId, { kinds: readableKinds(auth) }),
+      auth.kidIds
+        ? listDataKeysForKids(auth.db, auth.accountId, auth.kidIds)
+        : listDataKeys(auth.db, auth.accountId, { kinds: readableKinds(auth) }),
       areDataKeysEnabled(serviceDb),
     ]);
     return NextResponse.json({ keys, is_enabled: isEnabled });

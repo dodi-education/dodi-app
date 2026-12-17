@@ -3,9 +3,9 @@
  *
  *  - Browsers and the app register themselves once they hold a vault wrap
  *    (`watchClientRegistration`), so they show up and can be revoked.
- *  - A robot or an agent (the dodi CLI) pairs: it prints a code, the parent
- *    opens /authorize?code=…, sees who asks (name, fingerprint and, for an
- *    agent, the scopes) and allows it. Allowing
+ *  - An agent (the dodi CLI) pairs: it prints a code, the parent opens
+ *    /authorize?code=…, sees who asks (name, fingerprint and the scopes) and
+ *    allows it. Dodi devices pair the other way round (device-pairing.ts). Allowing
  *    wraps the in-memory vault key to the client's KEM key (client-side) and
  *    activates it; the server never sees the vault key.
  *  - Revoking is one server call: wrap, status and login session together.
@@ -63,25 +63,31 @@ export interface AuthorizedClientView {
   is_current: boolean;
   /** Browsers and apps: whose device it is (several adults may share a family). */
   user_email: string | null;
+  /** Dodi devices: the kids it may reach, the one it was set up for first. */
+  kid_ids: string[];
+  /** Dodi devices: which key this family verified when pairing (sealed). */
+  trust_enc: string | null;
+  device_id: string | null;
+  /** Explorers: the label of the kid's key it was handed last. */
+  kid_key_id: string | null;
 }
 
 /** The Access screen's sections. */
 export interface AccessGroups {
   current: AuthorizedClientView | null;
   browsersAndApps: AuthorizedClientView[];
-  robots: AuthorizedClientView[];
+  /** Dodi devices: robots and explorers. */
+  devices: AuthorizedClientView[];
   agents: AuthorizedClientView[];
 }
 
-/** A claimed robot or agent waiting for the parent's decision. */
+/** A claimed agent waiting for the parent's decision. */
 export interface AccessRequest {
   id: string;
   deviceId: string;
   kemPublicKey: string;
-  kind: "robot" | "agent";
   name: string | null;
   fingerprint: string;
-  /** Agents only. */
   requestedScopes: AgentScope[];
 }
 
@@ -124,7 +130,7 @@ export function groupAccess(clients: readonly AuthorizedClientView[]): AccessGro
   return {
     current,
     browsersAndApps: others.filter((c) => c.kind === "browser" || c.kind === "app"),
-    robots: others.filter((c) => c.kind === "robot"),
+    devices: others.filter((c) => c.kind === "robot" || c.kind === "explorer"),
     agents: others.filter((c) => c.kind === "agent"),
   };
 }
@@ -173,7 +179,7 @@ export async function sealStudioKeys(
   return sealAgentProviderKeys(agentKemPublicKey, bundle);
 }
 
-// ----- Pairing (robot, agent) --------------------------------------------------
+// ----- Pairing agents -----------------------------------------------------------
 
 /**
  * Look up a pairing code. Claiming binds the pending client to this account
@@ -204,13 +210,10 @@ export async function claimAccessRequest(
       kind: string;
       requestedScopes: unknown;
     };
-    if (claimed.kind !== "agent" && claimed.kind !== "robot") return "failed";
+    if (claimed.kind !== "agent") return "failed";
     // The vault key will be wrapped to kemPublicKey: it must be signed by the
-    // key whose fingerprint the parent compares. Agents always sign; a robot
-    // whose firmware predates signing may not, but a bad signature never passes.
-    const isSigned = claimed.kemKeySignature != null;
+    // key whose fingerprint the parent compares.
     if (
-      (claimed.kind === "agent" || isSigned) &&
       !verifyDeviceKeys({
         deviceId: claimed.deviceId,
         kemPublicKey: claimed.kemPublicKey,
@@ -224,10 +227,9 @@ export async function claimAccessRequest(
       id: claimed.id,
       deviceId: claimed.deviceId,
       kemPublicKey: claimed.kemPublicKey,
-      kind: claimed.kind,
       name: claimed.name,
       fingerprint: deviceFingerprint(claimed.signPublicKey),
-      requestedScopes: claimed.kind === "agent" ? normalizeAgentScopes(claimed.requestedScopes) : [],
+      requestedScopes: normalizeAgentScopes(claimed.requestedScopes),
     };
   } catch {
     return "failed";
@@ -235,18 +237,18 @@ export async function claimAccessRequest(
 }
 
 /**
- * Allow a claimed robot or agent: wrap the vault to it, then activate it
- * (for an agent, with the grant). A failed activation drops the wrap again.
+ * Allow a claimed agent: wrap the vault to it, then activate it with the
+ * grant. A failed activation drops the wrap again.
  */
 export async function allowAccessRequest(
   deps: AccessDeps,
-  request: Pick<AccessRequest, "id" | "deviceId" | "kemPublicKey" | "kind">,
-  input: { grant?: AgentGrant } = {},
+  request: Pick<AccessRequest, "id" | "deviceId" | "kemPublicKey">,
+  input: { grant: AgentGrant },
 ): Promise<AllowOutcome> {
   try {
     // Seal the build keys first: a family without them can't grant `studio`,
     // and nothing may be handed over in that case.
-    const isStudio = request.kind === "agent" && Boolean(input.grant?.scopes.includes("studio"));
+    const isStudio = input.grant.scopes.includes("studio");
     const providerKeysSealed = isStudio ? await sealStudioKeys(deps, request.kemPublicKey) : null;
     if (isStudio && !providerKeysSealed) return "no_build_keys";
     await deps.vault.getState().addDevice({
@@ -256,15 +258,11 @@ export async function allowAccessRequest(
     const res = await deps.api.request(`/api/authorized-clients/${request.id}/activate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(
-        request.kind === "agent" && input.grant
-          ? {
-              scopes: input.grant.scopes,
-              expiresInDays: input.grant.expiresInDays,
-              ...(providerKeysSealed ? { providerKeysSealed } : {}),
-            }
-          : {},
-      ),
+      body: JSON.stringify({
+        scopes: input.grant.scopes,
+        expiresInDays: input.grant.expiresInDays,
+        ...(providerKeysSealed ? { providerKeysSealed } : {}),
+      }),
     });
     if (res.ok) return "ok";
     await deps.vault.getState().removeDevice(request.deviceId);
@@ -299,6 +297,24 @@ export async function revokeAccess(
     return { ok: true, wasCurrent: body.wasCurrent === true };
   } catch {
     return { ok: false, wasCurrent: false };
+  }
+}
+
+/** Which kids a robot may reach, besides the one it was set up for. */
+export async function saveDeviceKids(
+  deps: Pick<AccessDeps, "api">,
+  client: Pick<AuthorizedClientView, "id">,
+  kidIds: readonly string[],
+): Promise<boolean> {
+  try {
+    const res = await deps.api.request(`/api/authorized-clients/${client.id}/kids`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kid_ids: kidIds }),
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -454,6 +470,7 @@ export const CLIENT_KIND_KEYS: Record<AuthorizedClientKind, string> = {
   browser: "kindBrowser",
   app: "kindApp",
   robot: "kindRobot",
+  explorer: "kindExplorer",
   agent: "kindAgent",
 };
 

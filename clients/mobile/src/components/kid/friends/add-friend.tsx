@@ -21,7 +21,7 @@ import { fontFamilyFor } from "@/lib/fonts";
 import { KidButton } from "../kid-button";
 import { kidShadowStyle } from "../kid-shadow";
 import { KidText } from "../kid-text";
-import { QrCode } from "./qr-code";
+import { QrCode } from "@/components/shared/qr-code";
 import { QrScanner } from "./qr-scanner";
 
 type Seg = "code" | "scan" | "tag";

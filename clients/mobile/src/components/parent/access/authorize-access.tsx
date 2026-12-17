@@ -17,7 +17,7 @@ import { AccessRequestCard } from "./access-request-card";
 import { ConnectCodeForm } from "./connect-code-form";
 
 /**
- * "Allow access" (web: access/authorize-access): looks the robot's or agent's
+ * "Allow access" (web: access/authorize-access): looks the agent's
  * code up, then shows its card. Without a code (or after a failed lookup) it
  * asks for one. Deciding returns to Settings > Access.
  */
@@ -40,7 +40,7 @@ export function AuthorizeAccess({ code }: { code: string }) {
   }, [code, t]);
 
   function handleDone(isAllowed: boolean): void {
-    const result = !isAllowed ? "declined" : request?.kind === "agent" ? "allowedAgent" : "allowed";
+    const result = isAllowed ? "allowedAgent" : "declined";
     router.replace(`/parent/settings/access?result=${result}` as Href);
   }
 

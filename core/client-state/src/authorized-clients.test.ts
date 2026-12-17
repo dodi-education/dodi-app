@@ -89,6 +89,10 @@ function view(patch: Partial<AuthorizedClientView>): AuthorizedClientView {
     has_vault_access: true,
     is_current: false,
     user_email: null,
+    kid_ids: [],
+    trust_enc: null,
+    device_id: null,
+    kid_key_id: null,
     ...patch,
   };
 }
@@ -107,11 +111,12 @@ describe("Access", () => {
       view({ id: "me", is_current: true }),
       view({ id: "phone", kind: "app" }),
       view({ id: "bot", kind: "robot" }),
+      view({ id: "dodi", kind: "explorer" }),
       view({ id: "cli", kind: "agent" }),
     ]);
     expect(groups.current?.id).toBe("me");
     expect(groups.browsersAndApps.map((c) => c.id)).toEqual(["phone"]);
-    expect(groups.robots.map((c) => c.id)).toEqual(["bot"]);
+    expect(groups.devices.map((c) => c.id)).toEqual(["bot", "dodi"]);
     expect(groups.agents.map((c) => c.id)).toEqual(["cli"]);
   });
 
@@ -125,7 +130,7 @@ describe("Access", () => {
   it("shows what a claimed agent asks for, with a fingerprint", async () => {
     const { api } = routedApi({ "/api/authorized-clients/claim": json(CLAIMED_AGENT) });
     const request = await claimAccessRequest({ api }, " KPLX-4821 ");
-    expect(request).toMatchObject({ kind: "agent", name: "Claude Code", requestedScopes: ["games", "kids:memory"] });
+    expect(request).toMatchObject({ name: "Claude Code", requestedScopes: ["games", "kids:memory"] });
     expect(typeof request === "object" && request.fingerprint).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}$/);
   });
 
@@ -137,20 +142,6 @@ describe("Access", () => {
       const { api } = routedApi({ "/api/authorized-clients/claim": json(body) });
       expect(await claimAccessRequest({ api }, "x")).toBe("unverified");
     }
-    // A robot that predates signing may still pair; a bad signature never passes.
-    const { api: robotApi } = routedApi({
-      "/api/authorized-clients/claim": json({ ...unsigned, kind: "robot", requestedScopes: [] }),
-    });
-    expect(await claimAccessRequest({ api: robotApi }, "x")).toMatchObject({ kind: "robot" });
-    const { api: forgedRobotApi } = routedApi({
-      "/api/authorized-clients/claim": json({ ...forged, kind: "robot", requestedScopes: [] }),
-    });
-    expect(await claimAccessRequest({ api: forgedRobotApi }, "x")).toBe("unverified");
-  });
-
-  it("claims a robot without scopes", async () => {
-    const { api } = routedApi({ "/api/authorized-clients/claim": json({ ...CLAIMED_AGENT, kind: "robot", requestedScopes: [] }) });
-    expect(await claimAccessRequest({ api }, "x")).toMatchObject({ kind: "robot", requestedScopes: [] });
   });
 
   it("names why a code didn't work", async () => {
@@ -161,7 +152,7 @@ describe("Access", () => {
   it("wraps the vault, then activates with the grant", async () => {
     const { vault, addDevice } = fakeVault();
     const { api, calls } = routedApi({ "/api/authorized-clients/row-1/activate": json({}) });
-    const outcome = await allowAccessRequest({ api, vault, providers: fakeProviders() }, { ...CLAIMED_AGENT, kind: "agent" }, {
+    const outcome = await allowAccessRequest({ api, vault, providers: fakeProviders() }, CLAIMED_AGENT, {
       grant: { scopes: ["games"], expiresInDays: 30 },
     });
     expect(outcome).toBe("ok");
@@ -178,7 +169,7 @@ describe("Access", () => {
     });
     const outcome = await allowAccessRequest(
       { api, vault, providers: fakeProviders({ anthropic: "sk-ant", gemini: "g-key", xai: "x-key" }) },
-      { ...CLAIMED_AGENT, kemPublicKey: toBase64Url(agentKeys.kem.publicKey), kind: "agent" },
+      { ...CLAIMED_AGENT, kemPublicKey: toBase64Url(agentKeys.kem.publicKey) },
       { grant: { scopes: ["studio", "games"], expiresInDays: 30 } },
     );
     expect(outcome).toBe("ok");
@@ -195,7 +186,7 @@ describe("Access", () => {
     const { api } = routedApi({ "/api/ai/config": json({ voiceProvider: "xai" }) });
     const outcome = await allowAccessRequest(
       { api, vault, providers: fakeProviders({ xai: "x-key" }) },
-      { ...CLAIMED_AGENT, kind: "agent" },
+      CLAIMED_AGENT,
       { grant: { scopes: ["studio"], expiresInDays: 7 } },
     );
     expect(outcome).toBe("no_build_keys");
@@ -205,7 +196,9 @@ describe("Access", () => {
   it("drops the wrap again when activation fails", async () => {
     const { vault, removeDevice } = fakeVault();
     const { api } = routedApi({ "/api/authorized-clients/row-1/activate": json({}, 400) });
-    const outcome = await allowAccessRequest({ api, vault, providers: fakeProviders() }, { ...CLAIMED_AGENT, kind: "robot" });
+    const outcome = await allowAccessRequest({ api, vault, providers: fakeProviders() }, CLAIMED_AGENT, {
+      grant: { scopes: ["games"], expiresInDays: 7 },
+    });
     expect(outcome).toBe("failed");
     expect(removeDevice).toHaveBeenCalledWith("dev-1");
   });

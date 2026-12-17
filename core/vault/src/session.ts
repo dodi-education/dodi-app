@@ -19,8 +19,10 @@ import {
   decryptField,
   encryptField,
   fieldKeyId,
+  fromBase64Url,
   generateSymmetricKey,
   isEncryptedField,
+  wrapKeyForDevice,
   wrapKeyWithPassword,
 } from "@dodi/crypto";
 
@@ -159,6 +161,20 @@ export class VaultSession implements FieldVault {
     const { key } = this.#keys.get(keyId)!;
     const payload = dataKeyPayload(key, { id: keyId, kind: "persona", subject_id: personaId });
     return { key_id: keyId, kid_id: kidId, key_enc: this.forKid(kidId).encryptJson(payload) };
+  }
+
+  /** A kid's current key, wrapped to a device that gets nothing else (an explorer). */
+  wrapKidKeyForDevice(kidId: string, kemPublicKey: string): { keyId: string; wrap: KemWrappedKey } {
+    this.#assertUnlocked();
+    const keyId = this.currentKeyId("kid", kidId);
+    // Never fall back to the family key here: that is what the device must not get.
+    if (!keyId) throw new Error("This kid has no key of its own yet");
+    return { keyId, wrap: wrapKeyForDevice(fromBase64Url(kemPublicKey), this.#keys.get(keyId)!.key) };
+  }
+
+  /** The family key, wrapped to a device that works for the whole family (the robot). */
+  wrapFamilyKeyForDevice(kemPublicKey: string): { keyId: string; wrap: KemWrappedKey } {
+    return { keyId: DEFAULT_KEY_ID, wrap: wrapKeyForDevice(fromBase64Url(kemPublicKey), this.#familyKey()) };
   }
 
   #openDataKey(

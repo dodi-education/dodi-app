@@ -10,7 +10,7 @@ import { auth } from "./auth";
 import { scopedDb, serviceDb, type Db } from "./db";
 import { verifyDeviceBearer } from "./device-token";
 
-export type AuthVia = "user" | "robot" | "agent";
+export type AuthVia = "user" | "robot" | "explorer" | "agent";
 
 export interface AuthContext {
   /** The family the request acts as. */
@@ -23,12 +23,14 @@ export interface AuthContext {
   via: AuthVia;
   /**
    * What an agent device or a scoped family member (role `member`) was
-   * granted; null for the owner, co-parents and robots, which are not
-   * scope-limited.
+   * granted; null for the owner and co-parents, and for dodi devices, which
+   * are limited by route and kid instead.
    */
   scopes: ReadonlySet<AgentScope> | null;
-  /** The device id a robot or agent bearer belongs to. */
+  /** The device id a device bearer belongs to. */
   deviceId?: string;
+  /** A dodi device (robot, explorer): the kids it may reach, the one it was set up for first. */
+  kidIds?: readonly string[];
   /** The login session of a user request (browsers and the app). */
   sessionId?: string;
   /** The login (auth user) behind a user request; one of the family's members. */
@@ -53,8 +55,15 @@ export interface AuthOptions {
    */
   memberScope?: AgentScope | "any";
   /**
+   * Dodi devices (robot, explorer) are refused everywhere unless the route
+   * opts in: `"any"` for what every device needs (whoami, its own entry),
+   * `"robot"` for what only the family's hub may do, `{ kidId }` for a kid's
+   * data, which the device must be allowed to reach.
+   */
+  device?: "any" | "robot" | { kidId: string };
+  /**
    * A person's request: the roles allowed (default: every member). Device
-   * requests are not affected; routes that must refuse them check `via`.
+   * and agent requests are not affected; they need an opt-in of their own.
    */
   roles?: readonly AccountMemberRole[];
 }
@@ -92,8 +101,10 @@ function readBearer(request: Request): string | null {
  *    in auth_sessions, then the family the session acts as (account_members,
  *    re-checked on every request); queries run as that family and login (RLS
  *    enforced).
- *  - robot             → platform-signed device token, re-checked against its
- *    row on every request; queries run as the account (RLS enforced).
+ *  - dodi devices (robot, explorer) → platform-signed device token,
+ *    re-checked against the device's row on every request. Default-deny: only
+ *    routes that pass `device` accept them, and a kid's data only for a kid
+ *    the device was allowed. Queries run as the account (RLS enforced).
  *  - agent (dodi CLI)   → the same device token, for a device paired as an
  *    agent. Default-deny: only routes that pass `agentScope` accept it, and
  *    only when the device holds that scope. Queries run as the account (RLS
@@ -106,7 +117,7 @@ export async function resolveAuth(
   const token = readBearer(request);
   if (!token) throw new AuthError("Missing bearer token");
 
-  // Device bearer (platform-signed): the robot and the CLI.
+  // Device bearer (platform-signed): dodi devices and the CLI.
   const device = verifyDeviceBearer(token);
   if (device?.kind === "agent") {
     // Devices are re-checked against their row on every request, so a revoke,
@@ -141,17 +152,26 @@ export async function resolveAuth(
       serviceDb,
       device.accountId,
       device.deviceId,
-      "robot",
+      device.kind,
     );
     // The code (not the bare 401) tells the device it was removed for good, as
     // opposed to a bearer that merely ran out.
     if (!row) throw new AuthError("This device was removed", "DEVICE_UNPAIRED");
+    const wanted = options.device;
+    if (
+      !wanted ||
+      (wanted === "robot" && device.kind !== "robot") ||
+      (typeof wanted === "object" && !row.kid_ids.includes(wanted.kidId))
+    ) {
+      throw new ForbiddenError("This device may not do that");
+    }
     return {
       accountId: device.accountId,
       db: scopedDb(device.accountId),
-      via: "robot",
+      via: device.kind,
       scopes: null,
       deviceId: device.deviceId,
+      kidIds: row.kid_ids,
     };
   }
 

@@ -26,27 +26,25 @@ interface AccessRequestCardProps {
 }
 
 /**
- * "Allow access" for a claimed robot or agent: who asks (name + fingerprint
- * to compare with the client), for an agent what it may do and for how long,
- * then Allow. Allowing wraps the vault key to the client here.
+ * "Allow access" for a claimed agent: who asks (name + fingerprint to compare
+ * with the agent), what it may do and for how long, then Allow. Allowing wraps the vault key to the client here.
  */
 export function AccessRequestCard({ request, onDone }: AccessRequestCardProps) {
   const t = useTranslations("access");
-  const isAgent = request.kind === "agent";
   const [selected, setSelected] = useState<AgentScope[]>(() =>
     initialAgentScopes(request.requestedScopes),
   );
   const [expiresInDays, setExpiresInDays] = useState<number | null>(DEFAULT_AGENT_EXPIRY_DAYS);
   const [busy, setBusy] = useState<"allow" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const name = request.name || (isAgent ? t("unnamedAgent") : t("unknownDevice"));
+  const name = request.name || t("unnamedAgent");
 
   async function allow(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy("allow");
     const outcome = await allowAccessRequest(accessDeps(), request, {
-      grant: isAgent ? { scopes: selected, expiresInDays } : undefined,
+      grant: { scopes: selected, expiresInDays },
     });
     setBusy(null);
     if (outcome === "ok") onDone(true);
@@ -66,7 +64,7 @@ export function AccessRequestCard({ request, onDone }: AccessRequestCardProps) {
     <form onSubmit={allow} aria-labelledby="access-request-title" className={section.web}>
       <div className={cn("flex", access.header)}>
         <div className={cn(access.icon, access.webIcon)}>
-          <Icon name={isAgent ? "ai" : "qrcode"} size={16} />
+          <Icon name="ai" size={16} />
         </div>
         <h3 id="access-request-title" className={access.title}>
           {t("requestTitle", { name })}
@@ -74,23 +72,21 @@ export function AccessRequestCard({ request, onDone }: AccessRequestCardProps) {
       </div>
       <FieldRow
         label={t("fingerprint")}
-        hint={t(isAgent ? "fingerprintHintAgent" : "fingerprintHintRobot")}
+        hint={t("fingerprintHintAgent")}
       >
         <code className={access.code}>{request.fingerprint}</code>
       </FieldRow>
-      {isAgent ? (
-        <AgentGrantFields
-          idPrefix="allow"
-          scopes={request.requestedScopes}
-          selected={selected}
-          onSelectedChange={setSelected}
-          expiresInDays={expiresInDays}
-          onExpiresInDaysChange={setExpiresInDays}
-        />
-      ) : null}
+      <AgentGrantFields
+        idPrefix="allow"
+        scopes={request.requestedScopes}
+        selected={selected}
+        onSelectedChange={setSelected}
+        expiresInDays={expiresInDays}
+        onExpiresInDaysChange={setExpiresInDays}
+      />
       <div className={cn("flex", access.block)}>
-        <p className={access.note}>{t(isAgent ? "decryptNote" : "robotNote")}</p>
-        {isAgent && selected.length === 0 ? <p className={access.note}>{t("noScopes")}</p> : null}
+        <p className={access.note}>{t("decryptNote")}</p>
+        {selected.length === 0 ? <p className={access.note}>{t("noScopes")}</p> : null}
         {error ? (
           <p role="alert" className={access.error}>
             {error}
@@ -109,7 +105,7 @@ export function AccessRequestCard({ request, onDone }: AccessRequestCardProps) {
           <Button
             type="submit"
             className="min-h-11"
-            disabled={busy !== null || (isAgent && selected.length === 0)}
+            disabled={busy !== null || selected.length === 0}
           >
             {busy === "allow" ? t("allowing") : t("allow")}
           </Button>

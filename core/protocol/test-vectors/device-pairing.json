@@ -1,0 +1,79 @@
+{
+  "pairings": [
+    {
+      "setup": {
+        "kind": "explorer",
+        "lookupId": "AAECAwQFBgcICQ",
+        "secret": "EBESExQVFhcYGRobHB0eHw"
+      },
+      "wifi": {
+        "ssid": "Zuhause: 5 & 2,4",
+        "password": "geheim:wort äöü"
+      },
+      "code": "dodi1:e:AAECAwQFBgcICQ:EBESExQVFhcYGRobHB0eHw:WnVoYXVzZTogNSAmIDIsNA:Z2VoZWltOndvcnQgw6TDtsO8",
+      "deviceProofKey": "hNMc4blhsRjkdXjPfj0QM7iCpDKcQ9suNQTUIRayhR0",
+      "familyProofKey": "BIlWjM-Ej9Hm0aJgJl9YybSVC3CYuguCX60IYGqz9XQ",
+      "device": {
+        "deviceId": "0123456789abcdef01234567",
+        "kemPublicKey": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcY",
+        "signPublicKey": "MjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJ",
+        "kemKeySignature": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7"
+      },
+      "deviceProof": "XrCbRf5ghmaT90xwDVDkzH7h1d06gQzcXJiPvHiz19Y",
+      "delivery": {
+        "deviceId": "0123456789abcdef01234567",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "kidId": "22222222-2222-4222-8222-222222222222",
+        "keyId": "kid-AAECAwQFBgcICQoL",
+        "wrap": {
+          "v": 1,
+          "scheme": "kem",
+          "alg": "ml-kem-768",
+          "kemCiphertext": "BwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSY",
+          "nonce": "CQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g",
+          "ciphertext": "CwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6"
+        }
+      },
+      "familyProof": "pYeoRakj2NXkM1SZzIiAoJfe9iDu6bSFw8Om0QB0uHg"
+    },
+    {
+      "setup": {
+        "kind": "robot",
+        "lookupId": "KPLX",
+        "secret": "4821ABCD"
+      },
+      "code": "KPLX-4821-ABCD",
+      "deviceProofKey": "5WLn7gLHao3cohR1iGLNQ4CzKZJ0Ng86lkLvkiTfdo0",
+      "familyProofKey": "zlpJeaIyz0REBVUlTJrtrnMTdwz9PToyN-OyJo2SJ_U",
+      "device": {
+        "deviceId": "0123456789abcdef01234567",
+        "kemPublicKey": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcY",
+        "signPublicKey": "MjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJ",
+        "kemKeySignature": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7"
+      },
+      "deviceProof": "7xAbMstdbD_CujSbi-r5vf5wbV_bN1YeOT1U2RZpqjQ",
+      "delivery": {
+        "deviceId": "0123456789abcdef01234567",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "kidId": "22222222-2222-4222-8222-222222222222",
+        "keyId": "k1",
+        "wrap": {
+          "v": 1,
+          "scheme": "kem",
+          "alg": "ml-kem-768",
+          "kemCiphertext": "BwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSY",
+          "nonce": "CQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g",
+          "ciphertext": "CwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6"
+        }
+      },
+      "familyProof": "Gx9aAF5IPTb45F1Dc4k15GFWRFFrKq-U_qNHMh2LNoM"
+    }
+  ],
+  "wifiCode": {
+    "wifi": {
+      "ssid": "Zuhause: 5 & 2,4",
+      "password": "geheim:wort äöü"
+    },
+    "code": "dodi1:w:WnVoYXVzZTogNSAmIDIsNA:Z2VoZWltOndvcnQgw6TDtsO8"
+  }
+}

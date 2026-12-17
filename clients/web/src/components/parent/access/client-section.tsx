@@ -15,6 +15,8 @@ interface ClientSectionProps {
   emptyText?: string;
   revokingId: string | null;
   onRevoke: (client: AuthorizedClientView) => void;
+  /** Dodi devices: choose a robot's children. Omit when there is nothing to choose. */
+  onEditKids?: (client: AuthorizedClientView) => void;
   /** The header's action button (as on the Companions page). */
   action?: React.ReactNode;
   /** Blocks under the rows (connect forms, sign out). */
@@ -30,6 +32,7 @@ export function ClientSection({
   emptyText,
   revokingId,
   onRevoke,
+  onEditKids,
   action,
   children,
 }: ClientSectionProps) {
@@ -48,6 +51,7 @@ export function ClientSection({
           client={client}
           isRevoking={revokingId === client.id}
           onRevoke={onRevoke}
+          onEditKids={onEditKids}
         />
       ))}
       {children}

@@ -30,12 +30,13 @@ export async function POST(request: Request): Promise<Response> {
   }
   const db = serviceDb;
   const device = await getActivePairedClient(db, deviceId);
-  // Only paired clients (robot, agent) sign challenges; they always have a key.
+  // Only paired clients (dodi devices, agents) sign challenges; they always have a key.
   if (
     !device ||
     !device.account_id ||
     !device.sign_public_key ||
-    (device.kind !== "robot" && device.kind !== "agent")
+    device.kind === "browser" ||
+    device.kind === "app"
   ) {
     return NextResponse.json(
       { error: "Unknown or inactive client" },

@@ -34,6 +34,7 @@ function setup(options: { isEnabled?: boolean; pageSize?: number } = {}) {
     keys: [] as StoredDataKey[],
     grants: [] as Array<{ key_id: string; kid_id: string; key_enc: string }>,
     values: [] as Value[],
+    clients: [] as object[],
     /** Runs before each request; throw to break the connection there. */
     before: (_path: string, _method: string): void => {},
   };
@@ -77,6 +78,8 @@ function setup(options: { isEnabled?: boolean; pageSize?: number } = {}) {
       case "POST /api/vault/data-key-grants":
         platform.grants.push(body as never);
         return json({ ok: true }, 201);
+      case "GET /api/authorized-clients":
+        return json({ clients: platform.clients, account_id: "acc" });
       case "GET /api/vault/reseal": {
         const kind = url.searchParams.get("kind")!;
         const id = url.searchParams.get("subject_id")!;

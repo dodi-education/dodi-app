@@ -29,7 +29,9 @@
     "character_assets.kind": "'avatar' | 'accessory'",
     "published_character_assets.kind": "'avatar' | 'accessory'",
     "data_keys.kind": "'kid' | 'persona'",
-    "authorized_clients.kind": "'browser' | 'app' | 'robot' | 'agent'",
+    "authorized_clients.kind": "'browser' | 'app' | 'robot' | 'explorer' | 'agent'",
+    "device_setups.kind": "'robot' | 'explorer'",
+    "device_setups.status": "Generated<'open' | 'redeemed' | 'completed' | 'cancelled'>",
     "authorized_clients.status": "Generated<'pending' | 'active' | 'revoked'>"
   }
 }

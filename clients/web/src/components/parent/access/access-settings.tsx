@@ -9,6 +9,7 @@ import { accessDeps, currentDeviceId } from "@/components/parent/access/access-d
 import { AgentStarter } from "@/components/parent/access/agent-starter";
 import { ClientSection } from "@/components/parent/access/client-section";
 import { ConnectCodeForm } from "@/components/parent/access/connect-code-form";
+import { DeviceSection } from "@/components/parent/access/device-section";
 import { PeopleSection } from "@/components/parent/access/people-section";
 import { Icon } from "@/components/shared/icon";
 import { Button } from "@/components/ui/button";
@@ -25,12 +26,12 @@ import {
 import { access } from "@dodi/ui-recipes";
 
 /** What "Allow access" reports back after the parent decided (`?result=`). */
-export type AccessResult = "allowed" | "allowedAgent" | "declined";
+export type AccessResult = "allowedAgent" | "declined";
 
 /**
  * Settings > Access: the family's people, then everything that can open the
  * family vault, in this order: agents and access keys (with Get started), the
- * robot, this browser, other browsers and the app. Each entry has its status
+ * dodi devices, this browser, other browsers and the app. Each entry has its status
  * and a one-step Revoke. Revoking this very browser signs it out. A scoped
  * family member sees the people only (devices are for the owner and
  * co-parents).
@@ -114,15 +115,7 @@ export function AccessSettings({ result }: { result: AccessResult | null }) {
       </ClientSection>
       <AccessKeyDialog isOpen={isKeyDialogOpen} onOpenChange={setIsKeyDialogOpen} onCreated={() => void load()} />
       <AgentStarter />
-      <ClientSection
-        title={t("robotTitle")}
-        desc={t("robotDesc")}
-        clients={groups?.robots ?? null}
-        emptyText={t("robotEmpty")}
-        {...rowProps}
-      >
-        <ConnectCodeForm id="robot" label={t("connectRobot")} />
-      </ClientSection>
+      <DeviceSection devices={groups?.devices ?? null} onChanged={load} onNotice={setNotice} />
       <ClientSection
         title={t("thisDeviceTitle")}
         clients={groups ? (groups.current ? [groups.current] : []) : null}

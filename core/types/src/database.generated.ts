@@ -209,6 +209,14 @@ export interface AuthAccounts {
   user_id: string;
 }
 
+export interface AuthorizedClientKids {
+  account_id: string;
+  client_id: string;
+  created_at: Generated<Timestamp>;
+  is_default: Generated<boolean>;
+  kid_id: string;
+}
+
 export interface AuthorizedClients {
   account_id: string | null;
   created_at: Generated<Timestamp>;
@@ -225,9 +233,13 @@ export interface AuthorizedClients {
   kem_key_signature: string | null;
   kem_public_key: string;
   /**
-   * browser | app (signed in, registered when adding its own wrap) | robot | agent (paired via enroll/claim/activate; agents are scoped).
+   * Explorer only: JSON { key_id, wrap, proof }, its kid's data key wrapped to its KEM key. Server cannot open it.
    */
-  kind: "browser" | "app" | "robot" | "agent";
+  kid_key_wrap: string | null;
+  /**
+   * browser | app (signed in, registered when adding its own wrap) | robot (dodi-bot) | explorer (screen-free dodi; both paired via device_setups) | agent (paired via enroll/claim/activate; scoped).
+   */
+  kind: "browser" | "app" | "robot" | "explorer" | "agent";
   /**
    * Coarse, non-identifying description built by the client ("Firefox on Linux"). NULL = unknown.
    */
@@ -253,6 +265,10 @@ export interface AuthorizedClients {
   session_id: string | null;
   sign_public_key: string | null;
   status: Generated<"pending" | "active" | "revoked">;
+  /**
+   * Robot/explorer: enc:v1 sealed DeviceTrustRecord (the public key the parent's app verified and the family's proof key). Server cannot open it.
+   */
+  trust_enc: string | null;
   updated_at: Generated<Timestamp>;
   /**
    * Browsers and apps: the login whose device it is. NULL for the robot and agents.
@@ -383,6 +399,30 @@ export interface DataKeys {
   kid_id: string | null;
   kind: "kid" | "persona";
   persona_id: string | null;
+}
+
+export interface DeviceSetups {
+  account_id: string;
+  created_at: Generated<Timestamp>;
+  device_id: string | null;
+  device_name: string | null;
+  device_proof: string | null;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  kem_key_signature: string | null;
+  kem_public_key: string | null;
+  /**
+   * JSON { key_id, wrap, proof } for the device to pick up: the key wrapped to its KEM key and the family's proof.
+   */
+  key_delivery: string | null;
+  kid_id: string;
+  kind: "robot" | "explorer";
+  /**
+   * Names the setup. The secret in the same code never gets here.
+   */
+  lookup_id: string;
+  sign_public_key: string | null;
+  status: Generated<"open" | "redeemed" | "completed" | "cancelled">;
 }
 
 export interface ErrorLogs {
@@ -945,6 +985,7 @@ export interface DB {
   auth_sessions: AuthSessions;
   auth_users: AuthUsers;
   auth_verifications: AuthVerifications;
+  authorized_client_kids: AuthorizedClientKids;
   authorized_clients: AuthorizedClients;
   character_asset_sharings: CharacterAssetSharings;
   character_assets: CharacterAssets;
@@ -952,6 +993,7 @@ export interface DB {
   custom_tricks: CustomTricks;
   data_key_grants: DataKeyGrants;
   data_keys: DataKeys;
+  device_setups: DeviceSetups;
   error_logs: ErrorLogs;
   feedback_message_images: FeedbackMessageImages;
   feedback_messages: FeedbackMessages;

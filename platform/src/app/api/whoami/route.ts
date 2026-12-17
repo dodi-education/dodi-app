@@ -7,7 +7,7 @@ import { getInviteCreditGrant } from "@/services/registration";
 
 /**
  * Who is calling: the family the request acts as (`accountId`), how it
- * authenticated, an agent's scopes, and for a person the login and its role in
+ * authenticated, an agent's scopes, a dodi device's id and kids, and for a person the login and its role in
  * the family. ai.dodi.app introspects parent bearers here.
  *
  * `inviteCreditGrant`: for a person, the dodi AI credit the family received by
@@ -18,8 +18,9 @@ import { getInviteCreditGrant } from "@/services/registration";
  */
 export async function GET(request: Request): Promise<Response> {
   try {
-    const { accountId, via, scopes, userId, role } = await resolveAuth(request, {
+    const { accountId, via, scopes, userId, role, deviceId, kidIds } = await resolveAuth(request, {
       agentScope: "any",
+      device: "any",
     });
     const inviteCreditGrant =
       via === "user" ? await getInviteCreditGrant(serviceDb, accountId) : null;
@@ -30,6 +31,7 @@ export async function GET(request: Request): Promise<Response> {
       userId: userId ?? null,
       role: role ?? null,
       inviteCreditGrant,
+      ...(kidIds ? { deviceId, kidIds } : {}),
     });
   } catch (error) {
     return (

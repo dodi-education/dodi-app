@@ -14,12 +14,11 @@ import {
   getActivePairedClient,
   listAuthorizedClients,
   registerOwnClient,
-  requestedScopes,
   revokeClient,
-  revokeOwnAgent,
+  revokeOwnDevice,
 } from "./authorized-clients";
 import {
-  agentVaultKeys,
+  deviceVaultKeys,
   getStoredVaultKeys,
   removeDeviceWrap,
   setStoredVaultKeys,
@@ -27,7 +26,7 @@ import {
 
 /**
  * authorized_clients: everything that can open the vault. Paired clients
- * (robot, agent) carry their grant; browsers and the app register themselves;
+ * (agents; dodi devices: device-setups.test.ts) carry their grant; browsers and the app register themselves;
  * the Access list merges in sessions that never registered; revoking is one
  * step (wrap, status, session).
  */
@@ -57,7 +56,7 @@ async function insertSession(
   return row.id;
 }
 
-describe("paired clients (robot, agent)", () => {
+describe("paired agents", () => {
   let t: TestDatabase;
   let accountId: string;
   let n = 0;
@@ -70,7 +69,6 @@ describe("paired clients (robot, agent)", () => {
       kemPublicKey: "kem",
       signPublicKey: "sign",
       name: "Claude Code",
-      kind: "agent",
       scopes,
     });
     const claimed = await claimClient(t.serviceDb, pairingCode, accountId);
@@ -93,7 +91,7 @@ describe("paired clients (robot, agent)", () => {
       "account:everything",
     ]);
     expect(claimed.kind).toBe("agent");
-    expect(requestedScopes(claimed)).toEqual(["games", "kids:basic"]);
+    expect(claimed.scopes).toEqual(["games", "kids:basic"]);
   });
 
   it("lets the parent narrow the grant but never widen it", async () => {
@@ -167,7 +165,7 @@ describe("paired clients (robot, agent)", () => {
       scopes: ["games"],
       expiresInDays: null,
     });
-    await revokeOwnAgent(
+    await revokeOwnDevice(
       t.scopedDb(accountId),
       t.serviceDb,
       accountId,
@@ -277,29 +275,7 @@ describe("paired clients (robot, agent)", () => {
     expect(active.provider_keys_sealed).toBeNull();
   });
 
-  it("keeps robots unscoped and never lets a browser sign challenges", async () => {
-    const { pairingCode } = await createPendingClient(t.serviceDb, {
-      deviceId: "robot-1",
-      kemPublicKey: "kem",
-      signPublicKey: "sign",
-      scopes: ["games"],
-    });
-    const claimed = await claimClient(t.serviceDb, pairingCode, accountId);
-    expect(claimed.kind).toBe("robot");
-    expect(claimed.scopes).toEqual([]);
-    await activateClient(t.scopedDb(accountId), accountId, claimed.id);
-    expect(await getActivePairedClient(t.serviceDb, "robot-1")).not.toBeNull();
-
-    // A robot's bearer is checked against this row: not as an agent, not for
-    // another family, and not once it was removed.
-    const active = (kind: "robot" | "agent", account = accountId) =>
-      getActiveDeviceClient(t.serviceDb, account, "robot-1", kind);
-    expect(await active("robot")).not.toBeNull();
-    expect(await active("agent")).toBeNull();
-    expect(await active("robot", "00000000-0000-4000-8000-000000000000")).toBeNull();
-    await revokeClient(t.scopedDb(accountId), t.serviceDb, accountId, claimed.id);
-    expect(await active("robot")).toBeNull();
-
+  it("never lets a browser sign challenges", async () => {
     await registerOwnClient(t.scopedDb(accountId), accountId, {
       deviceId: "browser-x",
       kemPublicKey: "kem",
@@ -444,7 +420,6 @@ describe("the Access list and revoking", () => {
       deviceId: "pending-agent",
       kemPublicKey: "kem",
       signPublicKey: "sign",
-      kind: "agent",
       scopes: ["games"],
     });
     const claimed = await claimClient(t.serviceDb, pairingCode, accountId);
@@ -467,7 +442,6 @@ describe("the Access list and revoking", () => {
       deviceId: "shared-id",
       kemPublicKey: "kem",
       signPublicKey: "sign",
-      kind: "agent",
       scopes: ["games"],
     });
     await claimClient(t.serviceDb, pairingCode, accountId);
@@ -503,7 +477,7 @@ describe("agent vault keys", () => {
   } as unknown as StoredVaultKeys;
 
   it("shows an agent only its own wrap and never the password wrap", () => {
-    const seen = agentVaultKeys(keys, "agent-a");
+    const seen = deviceVaultKeys(keys, "agent-a");
     expect(seen?.deviceWraps.map((w) => w.deviceId)).toEqual(["agent-a"]);
     expect(seen?.passwordWrap).toBeNull();
     expect(seen?.vmkCheck).toBe("enc:v1:check");

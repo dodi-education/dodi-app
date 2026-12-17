@@ -15,6 +15,7 @@ import { access } from "@dodi/ui-recipes";
 import { DotSep, Row, RowMain, RowMeta, RowTitle, RowTitleText } from "@/components/parent/rows";
 import { Badge, Button, Icon, type IconName } from "@/components/ui";
 import { useAccountDateFormat } from "@/lib/date-format";
+import { useKids } from "@/lib/use-kids";
 
 const STATUS_BADGE: Record<ClientStatusKey, "blue" | "success" | "gray"> = {
   statusActive: "success",
@@ -27,6 +28,7 @@ const KIND_ICON: Record<AuthorizedClientKind, IconName> = {
   browser: "lock",
   app: "lock",
   robot: "qrcode",
+  explorer: "qrcode",
   agent: "ai",
 };
 
@@ -34,16 +36,20 @@ interface ClientRowProps {
   client: AuthorizedClientView;
   isRevoking: boolean;
   onRevoke: (client: AuthorizedClientView) => void;
+  onEditKids?: (client: AuthorizedClientView) => void;
 }
 
 /** One entry of the Access list (web: access/client-row): name, kind, status, scopes, last use, Revoke. */
-export function ClientRow({ client, isRevoking, onRevoke }: ClientRowProps) {
+export function ClientRow({ client, isRevoking, onRevoke, onEditKids }: ClientRowProps) {
   const t = useTranslations("access");
   const { formatDateTime, formatDate } = useAccountDateFormat();
   const status = clientStatusKey(client);
   const isAgent = client.kind === "agent";
+  const isDevice = client.kind === "robot" || client.kind === "explorer";
+  const { kids } = useKids();
+  const kidNames = client.kid_ids.flatMap((id) => kids?.find((kid) => kid.id === id)?.display_name ?? []);
   const scopes = isAgent ? normalizeAgentScopes(client.scopes) : [];
-  const name = clientDisplayName(client) || (isAgent ? t("unnamedAgent") : t("unknownDevice"));
+  const name = clientDisplayName(client) || (isAgent ? t("unnamedAgent") : isDevice ? t(CLIENT_KIND_KEYS[client.kind]) : t("unknownDevice"));
 
   return (
     <Row>
@@ -62,6 +68,7 @@ export function ClientRow({ client, isRevoking, onRevoke }: ClientRowProps) {
               : t("noScopesGranted")}
           </RowMeta>
         ) : null}
+        {kidNames.length > 0 ? <RowMeta>{t("deviceKids", { names: kidNames.join(", ") })}</RowMeta> : null}
         <RowMeta>
           {t(CLIENT_KIND_KEYS[client.kind])}
           <DotSep />
@@ -82,15 +89,25 @@ export function ClientRow({ client, isRevoking, onRevoke }: ClientRowProps) {
           {client.last_seen_at ? t("lastSeen", { date: formatDateTime(client.last_seen_at) }) : t("neverSeen")}
         </RowMeta>
       </RowMain>
+      {client.kind === "robot" && onEditKids ? (
+        <Button
+          variant="outline"
+          size="sm"
+          accessibilityLabel={`${t("changeAccess")}: ${name}`}
+          onPress={() => onEditKids(client)}
+        >
+          {t("changeAccess")}
+        </Button>
+      ) : null}
       {client.status !== "revoked" ? (
         <Button
           variant="outline"
           size="sm"
           disabled={isRevoking}
-          accessibilityLabel={`${t("revoke")}: ${name}`}
+          accessibilityLabel={`${t(isDevice ? "removeDevice" : "revoke")}: ${name}`}
           onPress={() => onRevoke(client)}
         >
-          {isRevoking ? t("revoking") : t("revoke")}
+          {isRevoking ? t("revoking") : t(isDevice ? "removeDevice" : "revoke")}
         </Button>
       ) : null}
     </Row>

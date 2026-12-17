@@ -15,6 +15,7 @@ import { createDodiAIOffer, type DodiAIOffer } from "./dodi-ai-offer";
 import { createDodiAIBillingStore, type DodiAIBillingStore } from "./dodi-ai-billing-store";
 import { createDodiAIDefaultsStore, type DodiAIDefaultsStore } from "./dodi-ai-defaults-store";
 import { createDodiAIKeyStore, type DodiAIKeyStore } from "./dodi-ai-key-store";
+import { type DevicePairing, createDevicePairing, watchDeviceSetup } from "./device-pairing";
 import { createGameCrypto, createGameStore, type GameCrypto, type GameStore } from "./game-store";
 import { createGameRewards, type GameRewards } from "./game-rewards";
 import { createCompanionStageStore, type CompanionStageStore } from "./companion-stage-store";
@@ -71,6 +72,8 @@ export interface ClientState {
   deviceKeystore: DeviceKeystore;
   /** Moves data under each kid's and persona's own key; replaces a lost device's keys. */
   keyConversion: KeyConversion;
+  /** Adding dodi devices (robot, explorer) with a code. */
+  devicePairing: DevicePairing;
   /**
    * Forget the family in use: lock the vault, drop every decrypted cache and
    * wipe the offline cache. Before signing out, and when this device moves to
@@ -117,6 +120,8 @@ export function createClientState(platform: ClientPlatform): ClientState {
   // Every kid and persona gets its own key; existing data moves under it.
   const keyConversion = createKeyConversion({ api, vault, kids, connectivity });
   watchKeyConversion(vault, keyConversion);
+  const devicePairing = createDevicePairing({ api, vault, keyConversion, preferences: platform.preferences });
+  watchDeviceSetup(vault, devicePairing);
   const customTricks = createCustomTricksStore({ api, vault });
   const assetPublications = createAssetPublicationStore({ api, account, characterAssets });
   const discoverAssets = createDiscoverAssetStore({ api, characterAssets });
@@ -171,6 +176,7 @@ export function createClientState(platform: ClientPlatform): ClientState {
     captcha: createCaptchaStore(api),
     deviceKeystore: platform.deviceKeystore,
     keyConversion,
+    devicePairing,
     dropFamilyData,
   };
 }
