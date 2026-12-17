@@ -165,7 +165,7 @@ describe("resolveAuth for dodi devices", () => {
     await expect(reach("zoe")).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("keeps the hub's routes closed to explorers", async () => {
+  it("keeps the robot's routes closed to explorers", async () => {
     getActiveDeviceClientMock.mockResolvedValue(row("mia"));
     await expect(resolveAuth(requestWith(token("explorer")), { device: "robot" })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(resolveAuth(requestWith(token("robot")), { device: "robot" })).resolves.toMatchObject({ via: "robot" });

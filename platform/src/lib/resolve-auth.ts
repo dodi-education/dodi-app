@@ -57,7 +57,7 @@ export interface AuthOptions {
   /**
    * Dodi devices (robot, explorer) are refused everywhere unless the route
    * opts in: `"any"` for what every device needs (whoami, its own entry),
-   * `"robot"` for what only the family's hub may do, `{ kidId }` for a kid's
+   * `"robot"` for what only a dodi-bot may do, `{ kidId }` for a kid's
    * data, which the device must be allowed to reach.
    */
   device?: "any" | "robot" | { kidId: string };

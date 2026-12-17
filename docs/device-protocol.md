@@ -5,9 +5,9 @@ How a dodi device talks to the platform and to the AI. Two devices exist:
 | `kind` | What it is | Key it holds | Children |
 |---|---|---|---|
 | `explorer` | the small dodi without a screen | its child's key | exactly one |
-| `robot` | dodi-bot, the hub at home | the family key | those a parent allows |
+| `robot` | dodi-bot, which stays at home | the family key | those a parent allows |
 
-The platform stores only sealed data. It never sees a conversation, a key or the pairing secret. Reference code is in `core/crypto`, `core/vault`, `core/protocol` and `core/ai`, and `clients/hub` is a complete device (dodi-bot); the files in `core/protocol/test-vectors/` let another implementation (C firmware) prove that it matches.
+The platform stores only sealed data. It never sees a conversation, a key or the pairing secret. Reference code is in `core/crypto`, `core/vault`, `core/protocol` and `core/ai`, and `src/platform_client` in the [dodi-bot](https://github.com/birkeal/dodi-bot) repository is a complete device in Python. The files in `core/protocol/test-vectors/` let another implementation (dodi-bot, C firmware) prove that it matches; dodi-bot keeps a copy of them, so change both.
 
 | Vectors | Covers |
 |---|---|
