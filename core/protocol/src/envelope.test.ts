@@ -46,7 +46,7 @@ describe("SealedEnvelope", () => {
     const { recipient, senderId } = makeParties();
     const envelope = sealEnvelope(recipient.kem.publicKey, utf8ToBytes("hi"), senderId);
     // Flip the signature so verification fails before decryption is attempted.
-    const tampered = { ...envelope, ciphertext: envelope.ciphertext.slice(0, -2) + "AA" };
+    const tampered = { ...envelope, ciphertext: (envelope.ciphertext.startsWith("A") ? "B" : "A") + envelope.ciphertext.slice(1) };
     expect(() => openEnvelope(recipient.kem.secretKey, tampered)).toThrow();
   });
 
