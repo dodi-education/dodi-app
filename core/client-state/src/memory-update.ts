@@ -21,17 +21,16 @@ import {
   clampMemoryDossier,
   parseMemoryOpsResponse,
 } from "@dodi/ai/memory-prompt";
-import type { AccountModelConfig } from "@dodi/types/ai";
-import type { Memory, Transcript } from "@dodi/types/database";
+import type { Kid, Memory, Persona, Transcript } from "@dodi/types/database";
 import {
   decryptContent,
   decryptTranscriptMirror,
   encryptContent,
   encryptKidFields,
   type TranscriptMirrorEntry,
+  type VaultSession,
 } from "@dodi/vault";
 
-import type { CompanionSources } from "./companion-sources";
 import type { PlatformApi } from "./platform";
 import type { ExecutionResolver } from "./resolve-execution";
 import type { Telemetry } from "./telemetry";
@@ -51,8 +50,16 @@ interface ProcessableDay {
 
 export interface MemoryUpdateDeps {
   api: Pick<PlatformApi, "request">;
-  sources: Pick<CompanionSources, "loadKid" | "getSession" | "getActivePersona">;
-  resolveExecution: ExecutionResolver["resolveExecution"];
+  sources: {
+    getSession(): VaultSession | null;
+    /** Decrypted. */
+    loadKid(
+      kidId: string,
+    ): Promise<(Pick<Kid, "memory" | "memory_version"> & { active_persona: { id: string } | null }) | null>;
+    getActivePersona(activePersonaId: string | null): Promise<Pick<Persona, "soul">>;
+  };
+  /** The thinking model with its key; null = none right now (the days stay open). */
+  resolveThinking: ExecutionResolver["resolveThinking"];
   /** Drop the kid cache after the dossier write (big entity refetches). */
   invalidateKids(): void;
   reportUsage: Telemetry["reportUsage"];
@@ -128,17 +135,7 @@ async function runMemoryUpdate(
       return res.ok;
     }
 
-    const cfgRes = await api.request("/api/ai/config");
-    if (!cfgRes.ok) return false;
-    const config = (await cfgRes.json()) as AccountModelConfig | null;
-    if (!config) return false;
-
-    if (!config.thinkingProvider) return false;
-    const resolved = await deps.resolveExecution({
-      provider: config.thinkingProvider,
-      category: "thinking",
-      model: config.thinkingModel,
-    });
+    const resolved = await deps.resolveThinking();
     if (!resolved) return false;
     const { provider: thinkingProvider, model: thinkingModel, apiKey } = resolved;
 

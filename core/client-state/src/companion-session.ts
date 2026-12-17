@@ -391,7 +391,7 @@ export function createCompanionSession(deps: CompanionSessionDeps): CompanionSes
       createMemoryUpdater({
         api,
         sources,
-        resolveExecution: (input) => stores.execution.resolveExecution(input),
+        resolveThinking: () => stores.execution.resolveThinking(),
         invalidateKids: () => stores.kids.getState().invalidate(),
         reportUsage,
         randomUUID: deps.randomUUID,

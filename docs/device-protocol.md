@@ -7,7 +7,7 @@ How a dodi device talks to the platform and to the AI. Two devices exist:
 | `explorer` | the small dodi without a screen | its child's key | exactly one |
 | `robot` | dodi-bot, the hub at home | the family key | those a parent allows |
 
-The platform stores only sealed data. It never sees a conversation, a key or the pairing secret. Reference code is in `core/crypto`, `core/vault`, `core/protocol` and `core/ai`; the files in `core/protocol/test-vectors/` let another implementation (C firmware) prove that it matches.
+The platform stores only sealed data. It never sees a conversation, a key or the pairing secret. Reference code is in `core/crypto`, `core/vault`, `core/protocol` and `core/ai`, and `clients/hub` is a complete device (dodi-bot); the files in `core/protocol/test-vectors/` let another implementation (C firmware) prove that it matches.
 
 | Vectors | Covers |
 |---|---|
@@ -29,7 +29,7 @@ Binary values are base64url without padding. Text is UTF-8. Requests and answers
 
 The parent's app creates a code. It is valid for ten minutes and works once.
 
-1. **Code.** Explorer, a QR code: `dodi1:e:<lookup id>:<secret>:<ssid>:<password>` (name and password base64url, password empty for an open network). Robot, typed: `XXXX-XXXX-XXXX`, the first four characters are the lookup id, the rest is the secret.
+1. **Code.** Explorer, a QR code: `dodi1:e:<lookup id>:<secret>:<ssid>:<password>` (name and password base64url, password empty for an open network). Robot, typed: `XXXX-XXXX-XXXX`, the first four characters are the lookup id, the rest is the secret. Letters and digits except I, L, O and 0; ignore case, spaces and dashes.
    `dodi1:w:<ssid>:<password>` only adds a Wi-Fi network. `dodi1:g:…` is reserved for games. Ignore anything else.
 2. **Proof keys.** Root: the explorer's secret as bytes; the robot's is Argon2id(secret, salt = first 16 bytes of SHA-256(`dodi/pairing/salt/v1:<lookup id>`), t=3, m=64 MiB, p=4, 32 bytes). Device key = HKDF(root, `dodi/pairing/device/v1`), family key = HKDF(root, `dodi/pairing/family/v1`).
 3. **Redeem.** `POST /api/device-setups/redeem` with `{kind, lookup_id, device_id, kem_public_key, sign_public_key, kem_key_signature, proof, name?}`.
@@ -120,7 +120,7 @@ Ignore unknown events. A comment line arrives every 30 seconds; after 90 seconds
    ```
 
    Ids are UUIDs made on the device, so repeating a request is harmless. **409 `VERSION_CONFLICT`** means another device saved the day: the answer holds the stored day as `transcript`. Merge by entry id, sort by time, try again with its version. Nothing is lost that way.
-4. Afterwards, update the memory.
+4. Afterwards, update the memory. The apps and dodi-bot only process days that are over; today stays open until tomorrow.
 
 ## Updating the memory
 

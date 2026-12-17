@@ -44,6 +44,7 @@ vi.mock("@dodi/ai/client-thinking", () => ({
 import { createMemoryUpdater } from "./memory-update";
 
 import type { VaultSession } from "@dodi/vault";
+import type { AccountModelConfig } from "@dodi/types/ai";
 import type { Kid, Persona } from "@dodi/types/database";
 
 let uuidSeq = 0;
@@ -57,10 +58,13 @@ const runClientMemoryUpdate = createMemoryUpdater({
     getSession: () => vaultState.session as VaultSession | null,
     getActivePersona: async () => ({ soul: "SOUL" }) as Persona,
   },
-  resolveExecution: async (input) => {
-    const apiKey = getKey(input.provider) as string | null;
-    if (!apiKey || input.provider === "dodi") return null;
-    return { provider: input.provider, model: input.model ?? "", apiKey };
+  resolveThinking: async () => {
+    const res = (await dodiRequest("/api/ai/config")) as Response;
+    const config = res.ok ? ((await res.json()) as AccountModelConfig | null) : null;
+    const provider = config?.thinkingProvider;
+    const apiKey = provider ? (getKey(provider) as string | null) : null;
+    if (!apiKey || !provider || provider === "dodi") return null;
+    return { provider, model: config?.thinkingModel ?? "", apiKey };
   },
   invalidateKids: () => invalidate(),
   reportUsage: () => {},

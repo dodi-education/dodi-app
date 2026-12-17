@@ -39,19 +39,19 @@
     {
       "setup": {
         "kind": "robot",
-        "lookupId": "KPLX",
+        "lookupId": "KPHX",
         "secret": "4821ABCD"
       },
-      "code": "KPLX-4821-ABCD",
-      "deviceProofKey": "5WLn7gLHao3cohR1iGLNQ4CzKZJ0Ng86lkLvkiTfdo0",
-      "familyProofKey": "zlpJeaIyz0REBVUlTJrtrnMTdwz9PToyN-OyJo2SJ_U",
+      "code": "KPHX-4821-ABCD",
+      "deviceProofKey": "3Dg9zlHROk27liPmQz0ogKo0m3dO0A4fwNaQv6Ww_Bw",
+      "familyProofKey": "UJk2sXFcrB5cus5dXQFuV5ur9mWwhAyAZupJOgvvg3g",
       "device": {
         "deviceId": "0123456789abcdef01234567",
         "kemPublicKey": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcY",
         "signPublicKey": "MjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJ",
         "kemKeySignature": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7"
       },
-      "deviceProof": "7xAbMstdbD_CujSbi-r5vf5wbV_bN1YeOT1U2RZpqjQ",
+      "deviceProof": "eoD9WWXDaoxlvDFewd_oVPmcSSXsot3NUedgXy3f48s",
       "delivery": {
         "deviceId": "0123456789abcdef01234567",
         "accountId": "11111111-1111-4111-8111-111111111111",
@@ -66,7 +66,7 @@
           "ciphertext": "CwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6"
         }
       },
-      "familyProof": "Gx9aAF5IPTb45F1Dc4k15GFWRFFrKq-U_qNHMh2LNoM"
+      "familyProof": "HrwuKMXMTqnSSW3uK264gCVopo5BPAb0nyQDLVdbFdk"
     }
   ],
   "wifiCode": {

@@ -170,6 +170,9 @@ describe("test vectors", () => {
       expect(toBase64Url(keys.device)).toBe(p.deviceProofKey);
       expect(toBase64Url(keys.family)).toBe(p.familyProofKey);
       expect(p.wifi ? formatExplorerQr(p.setup, p.wifi) : formatRobotCode(p.setup)).toBe(p.code);
+      expect(p.wifi ? parseDeviceQr(p.code) : parseRobotCode(p.code)).toEqual(
+        p.wifi ? { type: "setup", setup: p.setup, wifi: p.wifi } : p.setup,
+      );
       expect(proveDevice(keys, p.setup, p.device)).toBe(p.deviceProof);
       expect(proveDelivery(keys.family, p.delivery)).toBe(p.familyProof);
     }
