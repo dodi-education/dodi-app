@@ -18,5 +18,6 @@ export const VENICE_KEYS_MIN_API_VERSION = 3;
 export const VERSION_HEADER = "X-Dodi-Ai-Api-Version";
 
 export * from "./billing";
+export * from "./device";
 export * from "./keys";
 export * from "./prices";

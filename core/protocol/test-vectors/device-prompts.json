@@ -1,0 +1,95 @@
+{
+  "today": "2026-12-17",
+  "languages": {
+    "de": "German",
+    "fallback": "English"
+  },
+  "parts": [
+    {
+      "text": "{{persona_soul}}"
+    },
+    {
+      "when": "has_own_name",
+      "text": "Name: {{companion_name}}"
+    },
+    {
+      "when": "has_memory",
+      "text": "Memory: {{memory}}"
+    },
+    {
+      "when": "no_memory",
+      "text": "No memory yet"
+    },
+    {
+      "when": "has_parent_notes",
+      "text": "Notes: {{parent_notes}}"
+    },
+    {
+      "text": "Child: {{child_name}}"
+    },
+    {
+      "when": "has_age",
+      "text": "Age: {{child_age}}"
+    },
+    {
+      "text": "Language: {{language_name}}"
+    },
+    {
+      "when": "is_dodi_german",
+      "text": "dodi, de"
+    },
+    {
+      "when": "is_dodi_other",
+      "text": "dodi, other"
+    },
+    {
+      "when": "is_other_name",
+      "text": "Answers to {{companion_name}}"
+    },
+    {
+      "when": "is_birthday",
+      "text": "Happy birthday {{child_name}}"
+    }
+  ],
+  "cases": [
+    {
+      "values": {
+        "personaSoul": "Be kind.",
+        "personaName": "Dodi",
+        "companionName": null,
+        "childName": "Mia",
+        "childBirthdate": null,
+        "childLanguage": "de",
+        "memory": null,
+        "parentNotes": null
+      },
+      "rendered": "Be kind.\nNo memory yet\nChild: Mia\nLanguage: German\ndodi, de"
+    },
+    {
+      "values": {
+        "personaSoul": "Say {{child_name}} and {{unknown}}",
+        "personaName": "Pirate",
+        "companionName": " Coco ",
+        "childName": "Mia",
+        "childBirthdate": "2020-12-17",
+        "childLanguage": "fr",
+        "memory": "Likes {{memory}} $&",
+        "parentNotes": "shy"
+      },
+      "rendered": "Say {{child_name}} and {{unknown}}\nName: Coco\nMemory: Likes {{memory}} $&\nNotes: shy\nChild: Mia\nAge: 6\nLanguage: English\nAnswers to Coco\nHappy birthday Mia"
+    },
+    {
+      "values": {
+        "personaSoul": "Be kind.",
+        "personaName": "Dodi",
+        "companionName": "DODI",
+        "childName": "Mia",
+        "childBirthdate": "2020-12-18",
+        "childLanguage": "en",
+        "memory": null,
+        "parentNotes": null
+      },
+      "rendered": "Be kind.\nName: DODI\nNo memory yet\nChild: Mia\nAge: 5\nLanguage: English\ndodi, other"
+    }
+  ]
+}

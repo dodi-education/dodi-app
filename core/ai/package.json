@@ -15,6 +15,7 @@
     "./validate-key": "./src/validate-key.ts",
     "./provider-errors": "./src/provider-errors.ts",
     "./memory-prompt": "./src/memory-prompt.ts",
+    "./device-prompts": "./src/device-prompts.ts",
     "./custom-trick-prompt": "./src/custom-trick-prompt.ts",
     "./dodi-context": "./src/dodi-context.ts",
     "./learning-context": "./src/learning-context.ts",

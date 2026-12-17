@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
  * a deliberate change to this list, never a side effect.
  */
 const DEVICE_ROUTES: Record<string, string[]> = {
+  "authorized-clients/self/context/route.ts": ["any"],
+  "authorized-clients/self/events/route.ts": ["any"],
   "authorized-clients/self/route.ts": ["any", "any"],
   "kids/[id]/memories/route.ts": ["kid"],
   "kids/[id]/memory-sync/route.ts": ["kid"],

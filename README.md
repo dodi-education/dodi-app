@@ -113,7 +113,7 @@ SCREENSHOT_SERVICE_URL=http://screenshot:3006
 SCREENSHOT_SERVICE_SECRET=<secret>
 ```
 
-All other options (bot protection, error logging, …) are documented in [`platform/.env.local.example`](platform/.env.local.example) and [`docs/auth-setup.md`](docs/auth-setup.md).
+All other options (bot protection, error logging, …) are documented in [`platform/.env.local.example`](platform/.env.local.example) and [`docs/auth-setup.md`](docs/auth-setup.md). How dodi devices pair and talk to the platform: [`docs/device-protocol.md`](docs/device-protocol.md).
 
 </details>
 

@@ -51,6 +51,8 @@ export interface TestDatabase {
    * `upTo`. A no-op on a fully migrated one.
    */
   migrateToLatest: () => Promise<void>;
+  /** Collect what is announced on a LISTEN/NOTIFY channel. */
+  listen: (channel: string, onPayload: (payload: string) => void) => Promise<() => Promise<void>>;
   close: () => Promise<void>;
 }
 
@@ -190,6 +192,7 @@ export async function createTestDb(
     createAccount,
     addMember,
     migrateToLatest,
+    listen: (channel, onPayload) => client.listen(channel, onPayload),
     close: async () => {
       await serviceDb.destroy();
       await client.close();

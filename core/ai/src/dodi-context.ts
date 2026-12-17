@@ -128,21 +128,21 @@ function buildChildContextLines(input: DodiContextInput): string[] {
   return lines;
 }
 
-function buildMemorySection(memory: string | null): string[] {
+export function buildMemorySection(memory: string | null): string[] {
   if (memory) {
     return ["", "## What You Know About This Child", memory];
   }
   return ["", "## First Meeting", EMPTY_MEMORY_HINT];
 }
 
-function buildParentNotesSection(parentNotes: string | null): string[] {
+export function buildParentNotesSection(parentNotes: string | null): string[] {
   if (parentNotes) {
     return ["", "## Parent Notes", parentNotes];
   }
   return [];
 }
 
-function buildBirthdaySectionFull(name: string): string[] {
+export function buildBirthdaySectionFull(name: string): string[] {
   return [
     "", "## Birthday!",
     `Today is ${name}'s birthday! This is a very special day.`,
@@ -175,7 +175,7 @@ function companionNameOf(input: DodiContextInput): string {
 }
 
 /** The companion's own name, stated above the persona's (which may use another). */
-function buildNameSection(input: DodiContextInput): string[] {
+export function buildNameSection(input: DodiContextInput): string[] {
   const name = input.companionName?.trim();
   if (!name || name === input.personaName) return [];
   return [
@@ -185,7 +185,7 @@ function buildNameSection(input: DodiContextInput): string[] {
   ];
 }
 
-function buildAddressingSection(input: DodiContextInput): string[] {
+export function buildAddressingSection(input: DodiContextInput): string[] {
   const name = companionNameOf(input);
   const isStockName = /^dodi$/i.test(name);
   const germanHint =
