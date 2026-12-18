@@ -480,8 +480,9 @@ features:
     notes: >-
       A section of Settings > Access, hidden until the platform allows a kind
       of device (platform_config device_pairing). The app draws the code, the
-      device redeems it; a dodi without a screen scans a QR code that also holds
-      the Wi-Fi (never saved or sent), a dodi-bot gets a typed code. Everything a
+      device redeems it; an Explorer (kind explorer, no screen) scans a QR code that
+      also holds the Wi-Fi (never saved or sent), a Globe (kind globe, dodi-bot)
+      gets a typed code. Everything a
       device does is written down in docs/device-protocol.md; pairing is in
       core/protocol/src/device-pairing.ts, the flow in
       core/client-state/src/device-pairing.ts and device-setup-flow.ts.
