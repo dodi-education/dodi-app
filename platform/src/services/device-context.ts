@@ -48,7 +48,7 @@ export async function getDeviceContext(
   input: {
     accountId: string;
     kidId: string;
-    kind: "robot" | "explorer";
+    kind: "globe" | "explorer";
     localDate: string | null;
     knownPromptsVersion: string | null;
   },

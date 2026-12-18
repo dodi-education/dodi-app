@@ -45,7 +45,7 @@ function* children(): Generator<DevicePromptValues> {
 
 describe("device prompts", () => {
   it("render exactly what the apps send, for every kind of child", () => {
-    const prompts = devicePrompts("robot");
+    const prompts = devicePrompts("globe");
     let count = 0;
     for (const values of children()) {
       const { systemInstruction } = buildHomeVoiceContext({
@@ -65,12 +65,12 @@ describe("device prompts", () => {
     const [values] = children();
     const text = renderDevicePrompt(explorer, explorer.voice, values);
     expect(text).toContain("no screen");
-    expect(text.startsWith(renderDevicePrompt(explorer, devicePrompts("robot").voice, values))).toBe(true);
+    expect(text.startsWith(renderDevicePrompt(explorer, devicePrompts("globe").voice, values))).toBe(true);
   });
 
   it("have a version that follows the texts, and hold nothing personal", () => {
-    expect(devicePrompts("robot")).toEqual(devicePrompts("robot"));
-    expect(devicePrompts("robot").version).not.toBe(devicePrompts("explorer").version);
+    expect(devicePrompts("globe")).toEqual(devicePrompts("globe"));
+    expect(devicePrompts("globe").version).not.toBe(devicePrompts("explorer").version);
     const names = [...JSON.stringify(devicePrompts("explorer")).matchAll(/\{\{([a-z_]+)\}\}/g)].map((m) => m[1]);
     expect([...new Set(names)].sort()).toEqual(
       ["child_age", "child_name", "companion_name", "language_name", "memory", "parent_notes", "persona_soul"].sort(),

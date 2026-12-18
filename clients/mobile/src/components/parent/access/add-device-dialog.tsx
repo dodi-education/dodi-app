@@ -34,7 +34,7 @@ export function AddDeviceDialog({ kinds, onClose, onConnected }: AddDeviceDialog
   const { kids } = useKids();
   const [flow] = useState(() => createDeviceSetupFlow(clientState.devicePairing));
   const { step, isStarting, setup, error } = useStore(flow);
-  const [kind, setKind] = useState<PairedDeviceKind>(kinds[0] ?? "robot");
+  const [kind, setKind] = useState<PairedDeviceKind>(kinds[0] ?? "globe");
   const [kidId, setKidId] = useState("");
   const [wifi, setWifi] = useState({ ssid: "", password: "" });
   const [isWifiInvalid, setIsWifiInvalid] = useState(false);

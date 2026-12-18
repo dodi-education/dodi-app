@@ -72,7 +72,7 @@ export interface ClientState {
   deviceKeystore: DeviceKeystore;
   /** Moves data under each kid's and persona's own key; replaces a lost device's keys. */
   keyConversion: KeyConversion;
-  /** Adding dodi devices (robot, explorer) with a code. */
+  /** Adding dodi devices (globe, explorer) with a code. */
   devicePairing: DevicePairing;
   /**
    * Forget the family in use: lock the vault, drop every decrypted cache and

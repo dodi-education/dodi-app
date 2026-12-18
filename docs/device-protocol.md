@@ -5,7 +5,7 @@ How a dodi device talks to the platform and to the AI. Two devices exist:
 | `kind` | What it is | Key it holds | Children |
 |---|---|---|---|
 | `explorer` | the small dodi without a screen | its child's key | exactly one |
-| `robot` | dodi-bot, which stays at home | the family key | those a parent allows |
+| `globe` | dodi-bot, which stays at home | the family key | those a parent allows |
 
 The platform stores only sealed data. It never sees a conversation, a key or the pairing secret. Reference code is in `core/crypto`, `core/vault`, `core/protocol` and `core/ai`, and `src/platform_client` in the [dodi-bot](https://github.com/birkeal/dodi-bot) repository is a complete device in Python. The files in `core/protocol/test-vectors/` let another implementation (dodi-bot, C firmware) prove that it matches; dodi-bot keeps a copy of them, so change both.
 
@@ -29,9 +29,9 @@ Binary values are base64url without padding. Text is UTF-8. Requests and answers
 
 The parent's app creates a code. It is valid for ten minutes and works once.
 
-1. **Code.** Explorer, a QR code: `dodi1:e:<lookup id>:<secret>:<ssid>:<password>` (name and password base64url, password empty for an open network). Robot, typed: `XXXX-XXXX-XXXX`, the first four characters are the lookup id, the rest is the secret. Letters and digits except I, L, O and 0; ignore case, spaces and dashes.
+1. **Code.** Explorer, a QR code: `dodi1:e:<lookup id>:<secret>:<ssid>:<password>` (name and password base64url, password empty for an open network). Globe, typed: `XXXX-XXXX-XXXX`, the first four characters are the lookup id, the rest is the secret. Letters and digits except I, L, O and 0; ignore case, spaces and dashes.
    `dodi1:w:<ssid>:<password>` only adds a Wi-Fi network. `dodi1:g:…` is reserved for games. Ignore anything else.
-2. **Proof keys.** Root: the explorer's secret as bytes; the robot's is Argon2id(secret, salt = first 16 bytes of SHA-256(`dodi/pairing/salt/v1:<lookup id>`), t=3, m=64 MiB, p=4, 32 bytes). Device key = HKDF(root, `dodi/pairing/device/v1`), family key = HKDF(root, `dodi/pairing/family/v1`).
+2. **Proof keys.** Root: the explorer's secret as bytes; the globe's is Argon2id(secret, salt = first 16 bytes of SHA-256(`dodi/pairing/salt/v1:<lookup id>`), t=3, m=64 MiB, p=4, 32 bytes). Device key = HKDF(root, `dodi/pairing/device/v1`), family key = HKDF(root, `dodi/pairing/family/v1`).
 3. **Redeem.** `POST /api/device-setups/redeem` with `{kind, lookup_id, device_id, kem_public_key, sign_public_key, kem_key_signature, proof, name?}`.
    `kem_key_signature` signs `"dodi/device-keys/v1" 0x00 deviceId 0x00 <raw KEM public key>`. `proof` is HMAC-SHA-256 with the device key over the parts below.
 4. **Wait.** `POST /api/device-setups/status` with `{lookup_id, device_id}` every two seconds: `waiting`, `cancelled`, or `completed` with `account_id`, `kid_id` and `delivery: {key_id, wrap, proof}`.
@@ -65,7 +65,7 @@ Send it as `Authorization: Bearer <token>`. It lasts 15 minutes; sign in again o
 | `GET /api/kids`, `GET /api/kids/<id>` | only its children |
 | `GET`, `POST /api/kids/<id>/transcripts` | conversations |
 | `GET /api/kids/<id>/memories`, `POST /api/kids/<id>/memory-sync` | memory |
-| `GET /api/vault/keys`, `GET /api/vault/data-keys` | robot only |
+| `GET /api/vault/keys`, `GET /api/vault/data-keys` | globe only |
 
 Everything else answers 403. `platform/src/lib/device-routes.test.ts` holds the complete list.
 
@@ -148,7 +148,7 @@ Refusals from `ai.dodi.app`: 402 `insufficient_balance`, 403 `key_locked`, 401 (
 A parent can replace a child's key, for example after a device was lost. The old key then opens nothing new.
 
 1. The live channel sends `context_changed`, or a value names a key id the device doesn't have, or saving answers 409 `KEY_OUTDATED`.
-2. Explorer: `GET /api/authorized-clients/self`. `kid_key` is `{key_id, wrap, proof}`. Robot: `GET /api/vault/data-keys`.
+2. Explorer: `GET /api/authorized-clients/self`. `kid_key` is `{key_id, wrap, proof}`. Globe: `GET /api/vault/data-keys`.
 3. Check the proof with the stored family proof key, over the account and child known from pairing. If it fails, keep the old key and don't use the new one.
 4. Load the context again. Re-seal anything not sent yet with the new key.
 

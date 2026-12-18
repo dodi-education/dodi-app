@@ -79,7 +79,7 @@ export const PARENT_NAV_GROUPS: ParentNavGroup[] = [
 export const SETTINGS_NAV: ParentNavItem[] = [
   { href: "/parent/settings/general", labelKey: "settings.navGeneral", icon: "settings", requires: "any" },
   // The account's people and everything that can open the vault: browsers,
-  // the app, the robot, agents. Scoped members see the people only.
+  // the app, the globe, agents. Scoped members see the people only.
   { href: "/parent/settings/access", labelKey: "settings.navAccess", icon: "qrcode", requires: "any" },
   { href: "/parent/settings/notifications", labelKey: "settings.navNotifications", icon: "bell", requires: "any" },
   { href: "/parent/settings/security", labelKey: "settings.navSecurity", icon: "lock" },

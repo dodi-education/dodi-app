@@ -138,19 +138,19 @@ describe("resolveAuth for agents", () => {
 
 describe("resolveAuth for dodi devices", () => {
   const row = (...kid_ids: string[]) => ({ id: "d", scopes: [], name: "x", kid_ids });
-  const token = (kind: "robot" | "explorer") => issueDeviceBearer("acc-1", "dev-1", kind);
+  const token = (kind: "globe" | "explorer") => issueDeviceBearer("acc-1", "dev-1", kind);
 
   it("checks the device's row on every request and stays inside the family's rows (RLS)", async () => {
     getActiveDeviceClientMock.mockResolvedValue(row("mia"));
-    const robot = await resolveAuth(requestWith(token("robot")), { device: "any" });
-    expect(getActiveDeviceClientMock).toHaveBeenCalledWith({ role: "service" }, "acc-1", "dev-1", "robot");
-    expect(robot).toMatchObject({ via: "robot", scopes: null, deviceId: "dev-1", kidIds: ["mia"] });
-    expect(robot.db).toMatchObject({ role: "scoped", accountId: "acc-1" });
+    const globe = await resolveAuth(requestWith(token("globe")), { device: "any" });
+    expect(getActiveDeviceClientMock).toHaveBeenCalledWith({ role: "service" }, "acc-1", "dev-1", "globe");
+    expect(globe).toMatchObject({ via: "globe", scopes: null, deviceId: "dev-1", kidIds: ["mia"] });
+    expect(globe.db).toMatchObject({ role: "scoped", accountId: "acc-1" });
   });
 
   it("is refused by every route that does not let devices in", async () => {
     getActiveDeviceClientMock.mockResolvedValue(row("mia"));
-    for (const kind of ["robot", "explorer"] as const) {
+    for (const kind of ["globe", "explorer"] as const) {
       for (const options of [{}, { agentScope: "any" }, { roles: ["owner"] }, { memberScope: "any" }] as const) {
         const res = await requireAuth(requestWith(token(kind)), options);
         expect((res as Response).status).toBe(403);
@@ -165,10 +165,10 @@ describe("resolveAuth for dodi devices", () => {
     await expect(reach("zoe")).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("keeps the robot's routes closed to explorers", async () => {
+  it("keeps the globe's routes closed to explorers", async () => {
     getActiveDeviceClientMock.mockResolvedValue(row("mia"));
-    await expect(resolveAuth(requestWith(token("explorer")), { device: "robot" })).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(resolveAuth(requestWith(token("robot")), { device: "robot" })).resolves.toMatchObject({ via: "robot" });
+    await expect(resolveAuth(requestWith(token("explorer")), { device: "globe" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(resolveAuth(requestWith(token("globe")), { device: "globe" })).resolves.toMatchObject({ via: "globe" });
   });
 
   it("is a 401 on the very next request after the device was removed", async () => {

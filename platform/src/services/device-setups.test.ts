@@ -78,7 +78,7 @@ async function newKid(account = accountId): Promise<string> {
 }
 
 beforeEach(async () => {
-  await enable(["robot", "explorer"]);
+  await enable(["globe", "explorer"]);
   accountId = await t.createAccount(`setup-${(seq += 1)}@example.com`);
   vault = new VaultSession(generateVaultMasterKey());
   mia = await newKid();
@@ -159,16 +159,16 @@ describe("pairing", () => {
     expect((await getStoredVaultKeys(t.serviceDb, accountId))?.deviceWraps).toEqual([]);
   });
 
-  it("connects a robot with the family key", async () => {
-    const { deviceId } = await pair("robot");
+  it("connects a globe with the family key", async () => {
+    const { deviceId } = await pair("globe");
     const wraps = (await getStoredVaultKeys(t.serviceDb, accountId))!.deviceWraps;
     expect(wraps.map((w) => w.deviceId)).toEqual([deviceId]);
     const self = await getDeviceSelf(t.scopedDb(accountId), accountId, deviceId, [mia]);
-    expect(self).toMatchObject({ kind: "robot", kid_key: null });
+    expect(self).toMatchObject({ kind: "globe", kid_key: null });
   });
 
   it("shows the parent which device turned up, and only the parent", async () => {
-    const secret = createPairingSecret("robot");
+    const secret = createPairingSecret("globe");
     const { id } = await start(secret);
     expect(await getDeviceSetup(t.serviceDb, accountId, id)).toMatchObject({ status: "open" });
     const device = await redeem(secret);
@@ -218,7 +218,7 @@ describe("a code", () => {
   });
 
   it("can't be completed late, for another device, by another family, or twice", async () => {
-    const secret = createPairingSecret("robot");
+    const secret = createPairingSecret("globe");
     const setup = await start(secret);
     const device = await redeem(secret);
     const stranger = await t.createAccount(`stranger-${(seq += 1)}@example.com`);
@@ -243,14 +243,14 @@ describe("a code", () => {
   });
 
   it("is refused while its short id is in use, for a stranger's kid, or while switched off", async () => {
-    const secret = createPairingSecret("robot");
+    const secret = createPairingSecret("globe");
     await start(secret);
     await expect(start(secret)).rejects.toMatchObject({ code: "lookup_taken" });
     const stranger = await t.createAccount(`stranger-${(seq += 1)}@example.com`);
     const theirs = await newKid(stranger);
-    await expect(start(createPairingSecret("robot"), theirs)).rejects.toMatchObject({ code: "not_found" });
-    await enable(["robot"]);
-    expect(await enabledDeviceKinds(t.serviceDb)).toEqual(["robot"]);
+    await expect(start(createPairingSecret("globe"), theirs)).rejects.toMatchObject({ code: "not_found" });
+    await enable(["globe"]);
+    expect(await enabledDeviceKinds(t.serviceDb)).toEqual(["globe"]);
     await expect(start(createPairingSecret("explorer"))).rejects.toMatchObject({ code: "not_enabled" });
   });
 
@@ -263,8 +263,8 @@ describe("a code", () => {
     await expect(start(createPairingSecret("explorer"), old.id)).rejects.toMatchObject({ code: "kid_not_ready" });
     await createDataKey(t.serviceDb, accountId, "kid", old.id, vault.createDataKey("kid", old.id).row);
     await expect(start(createPairingSecret("explorer"), old.id)).rejects.toMatchObject({ code: "kid_not_ready" });
-    // A robot opens both and can start right away.
-    await start(createPairingSecret("robot"), old.id);
+    // A globe opens both and can start right away.
+    await start(createPairingSecret("globe"), old.id);
   });
 
   it("never hands an explorer another key than its kid's current one", async () => {
@@ -297,20 +297,20 @@ describe("a connected device", () => {
     const row = await t.serviceDb.selectFrom("authorized_clients").selectAll().where("id", "=", clientId).executeTakeFirstOrThrow();
     expect(row.kid_key_wrap).toBeNull();
 
-    const robot = await pair("robot");
-    await revokeClient(t.scopedDb(accountId), t.serviceDb, accountId, robot.clientId);
+    const globe = await pair("globe");
+    await revokeClient(t.scopedDb(accountId), t.serviceDb, accountId, globe.clientId);
     expect((await getStoredVaultKeys(t.serviceDb, accountId))?.deviceWraps).toEqual([]);
   });
 
-  it("lets a robot reach the kids the parent allows; its own kid always stays", async () => {
+  it("lets a globe reach the kids the parent allows; its own kid always stays", async () => {
     const ben = await newKid();
-    const { clientId, deviceId } = await pair("robot");
+    const { clientId, deviceId } = await pair("globe");
     const db = t.scopedDb(accountId);
-    const reach = async () => (await getActiveDeviceClient(t.serviceDb, accountId, deviceId, "robot"))?.kid_ids;
+    const reach = async () => (await getActiveDeviceClient(t.serviceDb, accountId, deviceId, "globe"))?.kid_ids;
     await setDeviceKids(db, accountId, clientId, [ben]);
     expect(await reach()).toEqual([mia, ben]);
     const [entry] = await listAuthorizedClients(db, t.serviceDb, accountId);
-    expect(entry).toMatchObject({ kind: "robot", kid_ids: [mia, ben] });
+    expect(entry).toMatchObject({ kind: "globe", kid_ids: [mia, ben] });
     await setDeviceKids(db, accountId, clientId, []);
     expect(await reach()).toEqual([mia]);
 
@@ -321,7 +321,7 @@ describe("a connected device", () => {
     await expect(setDeviceKids(db, accountId, explorer.clientId, [ben])).rejects.toMatchObject({ code: "not_found" });
   });
 
-  it("hands a robot only the keys of its kids and their personas", async () => {
+  it("hands a globe only the keys of its kids and their personas", async () => {
     await newKid();
     const persona = async (name: string) => {
       const id = randomUuid();

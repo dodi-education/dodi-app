@@ -8,7 +8,7 @@ import { QrCode } from "@/components/shared/qr-code";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { formatExplorerQr, formatRobotCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
+import { formatExplorerQr, formatGlobeCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
 import { access } from "@dodi/ui-recipes";
 
 /**
@@ -29,7 +29,7 @@ export function DeviceCode({
   const t = useTranslations("access");
   const tc = useTranslations("common");
   const [isQrShown, setIsQrShown] = useState(false);
-  const isScanned = secret?.kind !== "robot";
+  const isScanned = secret?.kind !== "globe";
 
   useEffect(() => {
     const hide = () => {
@@ -41,10 +41,10 @@ export function DeviceCode({
 
   return (
     <div className={cn("flex", access.block, "px-0")}>
-      <p className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceRobotSteps")}</p>
+      <p className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceGlobeSteps")}</p>
       {secret && !isScanned ? (
         <code aria-label={t("deviceCodeLabel")} className={access.pairingCode}>
-          {formatRobotCode(secret)}
+          {formatGlobeCode(secret)}
         </code>
       ) : isQrShown ? (
         <div role="img" aria-label={t("deviceCodeLabel")} className={cn("flex", access.qr)}>

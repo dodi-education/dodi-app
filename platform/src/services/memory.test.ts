@@ -85,11 +85,11 @@ describe("saveTranscriptDay", () => {
   it("refuses a second device's save based on an older version and returns the stored day", async () => {
     await save("tablet", 0);
     const late = entry();
-    const robot = await save("robot", 0, [late]);
-    expect(robot).toMatchObject({ status: "conflict", current: { version: 1, content_enc: "tablet" } });
+    const globe = await save("globe", 0, [late]);
+    expect(globe).toMatchObject({ status: "conflict", current: { version: 1, content_enc: "tablet" } });
 
     await save("tablet 2", 1);
-    expect(await save("robot", 1)).toMatchObject({
+    expect(await save("globe", 1)).toMatchObject({
       status: "conflict",
       current: { version: 2, content_enc: "tablet 2" },
     });

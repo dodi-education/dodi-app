@@ -13,9 +13,9 @@ import { signDeviceKeys } from "@dodi/protocol/agent-key";
 import {
   derivePairingKeys,
   formatExplorerQr,
-  formatRobotCode,
+  formatGlobeCode,
   parseDeviceQr,
-  parseRobotCode,
+  parseGlobeCode,
   proveDevice,
   verifyDelivery,
   type PairedDeviceKind,
@@ -163,10 +163,10 @@ describe("adding a device", () => {
     expect(() => explorer.decryptField(t.session.encryptField("provider key"))).toThrow();
   });
 
-  it("hands a robot the family key", async () => {
+  it("hands a globe the family key", async () => {
     const t = setup();
-    const { pairing, handle } = await started(t, "robot");
-    const { device } = await t.redeem(parseRobotCode(formatRobotCode(handle.secret).toLowerCase())!);
+    const { pairing, handle } = await started(t, "globe");
+    const { device } = await t.redeem(parseGlobeCode(formatGlobeCode(handle.secret).toLowerCase())!);
     expect(await pairing.check(handle)).toBe("connected");
     const { delivery } = t.platform.completed!;
     expect(delivery.key_id).toBe("k1");
@@ -193,7 +193,7 @@ describe("adding a device", () => {
   });
 
   it("refuses a device that did not read this code, and kills the code", async () => {
-    for (const kind of ["explorer", "robot"] as const) {
+    for (const kind of ["explorer", "globe"] as const) {
       const t = setup();
       const { pairing, handle } = await started(t, kind);
       const guess = (await started(setup(), kind)).handle.secret;
@@ -225,7 +225,7 @@ describe("adding a device", () => {
     t.platform.refusals.push(["KID_NOT_READY", 409], ["KID_NOT_READY", 409]);
     expect(await t.newPairing().start({ kind: "explorer", kidId: MIA })).toEqual({ error: "kid_not_ready" });
     t.platform.refusals.push(["X", 429]);
-    expect(await t.newPairing().start({ kind: "robot", kidId: MIA })).toEqual({ error: "rate_limited" });
+    expect(await t.newPairing().start({ kind: "globe", kidId: MIA })).toEqual({ error: "rate_limited" });
   });
 
   it("goes on when the kid's key changed meanwhile, or the connection drops", async () => {
@@ -243,13 +243,13 @@ describe("adding a device", () => {
 
   it("completes after the app was closed, within the ten minutes", async () => {
     const t = setup();
-    const { handle } = await started(t, "robot");
+    const { handle } = await started(t, "globe");
     await t.redeem(handle.secret);
     expect(await t.newPairing().resume()).toBe("connected"); // a fresh start of the app
     expect(await t.newPairing().resume()).toBeNull();
 
     const late = setup();
-    await started(late, "robot");
+    await started(late, "globe");
     expect(await late.newPairing(() => Date.now() + 600_001).resume()).toBeNull();
     expect([...late.stored.values()].join()).toBe("");
   });
@@ -320,14 +320,14 @@ describe("a kid's new key", () => {
 });
 
 describe("the Add device dialog", () => {
-  const handle = { id: "s1", secret: { kind: "robot", lookupId: "ABCD", secret: "EFGHJKMN" } } as DeviceSetupHandle;
+  const handle = { id: "s1", secret: { kind: "globe", lookupId: "ABCD", secret: "EFGHJKMN" } } as DeviceSetupHandle;
   const flowWith = (answers: string[], start: unknown = handle) => {
     const cancel = vi.fn(async () => {});
     const check = vi.fn(async () => answers.shift() ?? "waiting");
     const flow = createDeviceSetupFlow({ start: async () => start, check, cancel } as never, () => Promise.resolve());
     return { flow, cancel, check };
   };
-  const input = { kind: "robot" as const, kidId: MIA };
+  const input = { kind: "globe" as const, kidId: MIA };
 
   it("shows the code until the device is connected", async () => {
     const { flow } = flowWith(["waiting", "waiting", "connected"]);
@@ -375,7 +375,7 @@ describe("removing a device", () => {
     expect(await removeDevice(deps, explorer, true)).toBe("replaced");
     t.replaceKidKey.mockResolvedValueOnce({ status: "interrupted" });
     expect(await removeDevice(deps, explorer, true)).toBe("replace_failed");
-    expect(await removeDevice(deps, { ...explorer, kind: "robot" }, true)).toBe("removed");
+    expect(await removeDevice(deps, { ...explorer, kind: "globe" }, true)).toBe("removed");
     t.platform.isOffline = true;
     expect(await removeDevice(deps, explorer, true)).toBe("failed");
   });

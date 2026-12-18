@@ -184,7 +184,7 @@ export interface AccountMemberView {
   notification_preferences: Json;
 }
 
-/** Something that can open the family vault: a browser, the app, the robot or an agent. */
+/** Something that can open the family vault: a browser, the app, the globe or an agent. */
 export type AuthorizedClient = Row<"authorized_clients">;
 export type AuthorizedClientInsert = Insert<"authorized_clients">;
 export type AuthorizedClientUpdate = Update<"authorized_clients">;

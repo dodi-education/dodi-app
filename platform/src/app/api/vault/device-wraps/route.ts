@@ -1,6 +1,6 @@
 /**
  * POST /api/vault/device-wraps — add one device's wrap of the family's VMK
- * (pairing an agent or the robot). The owner's client rewrites the whole blob
+ * (pairing an agent or the globe). The owner's client rewrites the whole blob
  * through PUT /api/vault/keys; a co-parent's client, which must not touch the
  * owner's password wrap, adds just the one entry here.
  */

@@ -18,7 +18,7 @@ interface ClientSectionProps {
   emptyText?: string;
   revokingId: string | null;
   onRevoke: (client: AuthorizedClientView) => void;
-  /** Dodi devices: choose a robot's children. Omit when there is nothing to choose. */
+  /** Dodi devices: choose a globe's children. Omit when there is nothing to choose. */
   onEditKids?: (client: AuthorizedClientView) => void;
   /** The header's action button (as on the Companions page). */
   action?: ReactNode;

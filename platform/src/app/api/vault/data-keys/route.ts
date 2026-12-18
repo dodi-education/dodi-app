@@ -30,7 +30,7 @@ function readableKinds(auth: AuthContext): Array<"kid" | "persona"> {
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "robot" });
+  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "globe" });
   if (auth instanceof Response) return auth;
   try {
     const [keys, isEnabled] = await Promise.all([

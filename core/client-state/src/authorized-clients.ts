@@ -76,7 +76,7 @@ export interface AuthorizedClientView {
 export interface AccessGroups {
   current: AuthorizedClientView | null;
   browsersAndApps: AuthorizedClientView[];
-  /** Dodi devices: robots and explorers. */
+  /** Dodi devices: globes and explorers. */
   devices: AuthorizedClientView[];
   agents: AuthorizedClientView[];
 }
@@ -130,7 +130,7 @@ export function groupAccess(clients: readonly AuthorizedClientView[]): AccessGro
   return {
     current,
     browsersAndApps: others.filter((c) => c.kind === "browser" || c.kind === "app"),
-    devices: others.filter((c) => c.kind === "robot" || c.kind === "explorer"),
+    devices: others.filter((c) => c.kind === "globe" || c.kind === "explorer"),
     agents: others.filter((c) => c.kind === "agent"),
   };
 }
@@ -300,7 +300,7 @@ export async function revokeAccess(
   }
 }
 
-/** Which kids a robot may reach, besides the one it was set up for. */
+/** Which kids a globe may reach, besides the one it was set up for. */
 export async function saveDeviceKids(
   deps: Pick<AccessDeps, "api">,
   client: Pick<AuthorizedClientView, "id">,
@@ -469,7 +469,7 @@ export function clientStatusKey(
 export const CLIENT_KIND_KEYS: Record<AuthorizedClientKind, string> = {
   browser: "kindBrowser",
   app: "kindApp",
-  robot: "kindRobot",
+  globe: "kindGlobe",
   explorer: "kindExplorer",
   agent: "kindAgent",
 };
@@ -486,7 +486,7 @@ export const ALLOW_ERROR_KEYS: Record<Exclude<AllowOutcome, "ok">, string> = {
   failed: "errorAllowFailed",
 };
 
-/** The name to show for an entry: an agent's or robot's name, a browser's label. */
+/** The name to show for an entry: an agent's or globe's name, a browser's label. */
 export function clientDisplayName(client: Pick<AuthorizedClientView, "name" | "label">): string | null {
   return client.name ?? client.label;
 }

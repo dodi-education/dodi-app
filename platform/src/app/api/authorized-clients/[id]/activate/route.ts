@@ -17,7 +17,7 @@ const ActivateSchema = z.object({
 });
 
 /**
- * Parent: allow a claimed robot or agent (after its vault wrap is stored),
+ * Parent: allow a claimed globe or agent (after its vault wrap is stored),
  * from the signed-in, unlocked parent area. For an agent, with the grant
  * `{ scopes, expiresInDays }`. Devices and agents can't allow anything.
  */

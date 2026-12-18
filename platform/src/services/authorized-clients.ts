@@ -22,7 +22,7 @@ import { removeDeviceWrap } from "./vault-keys";
 /**
  * Everything that can open a family's vault (authorized_clients): browsers and
  * the app (registered when they add their own vault wrap), agents (paired:
- * enroll → the parent claims the code → activate) and dodi devices (robot and
+ * enroll → the parent claims the code → activate) and dodi devices (globe and
  * explorer, paired through services/device-setups). The wraps themselves live
  * in accounts.vault_keys, joined by device_id, except an explorer's, which is
  * of one kid's key and sits in its row; revoking a client drops its wrap, its
@@ -314,7 +314,7 @@ export interface RegisterOwnClientInput {
 /**
  * A browser or the app records itself after adding its own vault wrap (and
  * on later unlocks, to refresh its label, session and last use). Upsert by
- * device id; never takes over a paired robot or agent row.
+ * device id; never takes over a paired globe or agent row.
  */
 export async function registerOwnClient(
   db: Db,
@@ -531,7 +531,7 @@ export async function revokeOwnDevice(
     .select("id")
     .where("device_id", "=", deviceId)
     .where("account_id", "=", accountId)
-    .where("kind", "in", ["robot", "explorer", "agent"])
+    .where("kind", "in", ["globe", "explorer", "agent"])
     .executeTakeFirst();
   if (row) await revokeClient(db, serviceDb, accountId, row.id);
 }
@@ -575,7 +575,7 @@ export async function getActiveDeviceClient(
   db: Db,
   accountId: string,
   deviceId: string,
-  kind: "robot" | "explorer" | "agent",
+  kind: "globe" | "explorer" | "agent",
   now: Date = new Date(),
 ): Promise<
   (Pick<AuthorizedClient, "id" | "scopes" | "name"> & { kid_ids: string[] }) | null
@@ -612,7 +612,7 @@ export async function getActivePairedClient(
     .selectAll()
     .where("device_id", "=", deviceId)
     .where("status", "=", "active")
-    .where("kind", "in", ["robot", "explorer", "agent"])
+    .where("kind", "in", ["globe", "explorer", "agent"])
     .where((eb) =>
       eb.or([
         eb("expires_at", "is", null),
@@ -643,7 +643,7 @@ export async function wasDeviceRevoked(db: Db, deviceId: string): Promise<boolea
     .select("id")
     .where("device_id", "=", deviceId)
     .where("status", "=", "revoked")
-    .where("kind", "in", ["robot", "explorer"])
+    .where("kind", "in", ["globe", "explorer"])
     .executeTakeFirst();
   return row !== undefined;
 }

@@ -330,15 +330,15 @@ describe("transcript-sync", () => {
 
   it("merges with another device that saved the day meanwhile, losing nothing", async () => {
     const tablet = sync;
-    const robot = freshSync();
+    const globe = freshSync();
     tablet.beginDay(KID);
     await tablet.syncAndSeed(KID);
     // Separate devices have separate outboxes; the stub storage is shared, so
-    // the robot's save is played against the server only.
+    // the globe's save is played against the server only.
     beforePost = () => {
       dayRows["2026-06-18"] = {
         content_enc: makeMirrorBlob([
-          { id: "robot-1", role: "kid", text: "am Roboter", occurred_at: "2026-06-18T11:00:00.000Z" },
+          { id: "globe-1", role: "kid", text: "am Globe", occurred_at: "2026-06-18T11:00:00.000Z" },
         ]),
         version: 7,
       };
@@ -348,7 +348,7 @@ describe("transcript-sync", () => {
 
     expect(posts.map((p) => p.body.expectedVersion)).toEqual([0, 7]);
     const stored = () => decodeMirrorBlob(dayRows["2026-06-18"]!.content_enc!).map((e) => e.text);
-    expect(stored()).toEqual(["am Roboter", "am Tablet"]);
+    expect(stored()).toEqual(["am Globe", "am Tablet"]);
     expect(readOutboxRaw(KID)).toBeNull();
 
     // The next round builds on the merged day without another conflict…
@@ -356,11 +356,11 @@ describe("transcript-sync", () => {
     await tablet.flushNow(KID);
     expect(posts).toHaveLength(3);
     // …and a device that comes later sees all of it.
-    robot.beginDay(KID);
-    await robot.syncAndSeed(KID);
-    robot.recordRound({ role: "kid", text: "wieder Roboter", occurredAt: "2026-06-18T12:02:00.000Z" });
-    await robot.flushNow(KID);
-    expect(stored()).toEqual(["am Roboter", "am Tablet", "Hallo!", "wieder Roboter"]);
+    globe.beginDay(KID);
+    await globe.syncAndSeed(KID);
+    globe.recordRound({ role: "kid", text: "wieder Globe", occurredAt: "2026-06-18T12:02:00.000Z" });
+    await globe.flushNow(KID);
+    expect(stored()).toEqual(["am Globe", "am Tablet", "Hallo!", "wieder Globe"]);
   });
 
   it("keeps a round recorded while a save is on the wire", async () => {

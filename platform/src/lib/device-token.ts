@@ -72,8 +72,8 @@ export function verifyChallenge(nonce: string, deviceId: string): boolean {
   return !!p && p.t === "chal" && p.deviceId === deviceId;
 }
 
-const DEVICE_KINDS: readonly DeviceKind[] = ["robot", "explorer", "agent"];
-export type DeviceKind = "robot" | "explorer" | "agent";
+const DEVICE_KINDS: readonly DeviceKind[] = ["globe", "explorer", "agent"];
+export type DeviceKind = "globe" | "explorer" | "agent";
 
 export function issueDeviceBearer(
   accountId: string,

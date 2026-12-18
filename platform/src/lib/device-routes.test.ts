@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Tripwire: every route a dodi device (robot, explorer) can reach, and how.
+ * Tripwire: every route a dodi device (globe, explorer) can reach, and how.
  * `kid` = only for a kid the device was allowed. Opening a route to devices is
  * a deliberate change to this list, never a side effect.
  */
@@ -17,8 +17,8 @@ const DEVICE_ROUTES: Record<string, string[]> = {
   "kids/[id]/route.ts": ["kid"],
   "kids/[id]/transcripts/route.ts": ["kid", "kid"],
   "kids/route.ts": ["any"],
-  "vault/data-keys/route.ts": ["robot"],
-  "vault/keys/route.ts": ["robot"],
+  "vault/data-keys/route.ts": ["globe"],
+  "vault/keys/route.ts": ["globe"],
   "whoami/route.ts": ["any"],
 };
 

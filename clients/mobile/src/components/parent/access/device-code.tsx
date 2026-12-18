@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { useTranslations } from "use-intl";
-import { formatExplorerQr, formatRobotCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
+import { formatExplorerQr, formatGlobeCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
 import { access } from "@dodi/ui-recipes";
 
 import { QrCode } from "@/components/shared/qr-code";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 export function DeviceCode({ secret, wifi }: { secret: PairingSecret | null; wifi: WifiNetwork }) {
   const t = useTranslations("access");
   const [isQrShown, setIsQrShown] = useState(false);
-  const isScanned = secret?.kind !== "robot";
+  const isScanned = secret?.kind !== "globe";
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -28,10 +28,10 @@ export function DeviceCode({ secret, wifi }: { secret: PairingSecret | null; wif
 
   return (
     <View className="gap-3">
-      <Text className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceRobotSteps")}</Text>
+      <Text className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceGlobeSteps")}</Text>
       {secret && !isScanned ? (
-        <Text selectable accessibilityLabel={`${t("deviceCodeLabel")}: ${formatRobotCode(secret)}`} className={access.pairingCode}>
-          {formatRobotCode(secret)}
+        <Text selectable accessibilityLabel={`${t("deviceCodeLabel")}: ${formatGlobeCode(secret)}`} className={access.pairingCode}>
+          {formatGlobeCode(secret)}
         </Text>
       ) : isQrShown ? (
         <View className={access.qr}>

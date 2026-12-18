@@ -29,9 +29,9 @@ import type { StoredVaultKeys } from "@dodi/vault";
 const log = createLogger("vault-keys");
 
 export async function GET(request: Request): Promise<NextResponse> {
-  // Agents and the robot read only their own wrap (see deviceVaultKeys); PUT
+  // Agents and the globe read only their own wrap (see deviceVaultKeys); PUT
   // stays user-only. An explorer has no wrap of the family key.
-  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "robot" });
+  const auth = await requireAuth(request, { agentScope: "any", memberScope: "any", device: "globe" });
   if (auth instanceof Response) return auth;
   const { accountId, db } = auth;
   if (auth.via === "user" && auth.role !== "owner") {

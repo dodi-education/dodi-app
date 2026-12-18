@@ -64,7 +64,7 @@ export function RemoveDeviceDialog({ device, onClose, onRemoved }: RemoveDeviceD
         </FieldRow>
       </View>
       {isLost ? (
-        <Text className={access.warning}>{t(device.kind === "explorer" ? "deviceLostExplorer" : "deviceLostRobot")}</Text>
+        <Text className={access.warning}>{t(device.kind === "explorer" ? "deviceLostExplorer" : "deviceLostGlobe")}</Text>
       ) : null}
       {failure ? (
         <Text className={access.error} accessibilityRole="alert">
