@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { useTranslations } from "use-intl";
-import { formatExplorerQr, formatGlobeCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
+import { formatExplorerQr, formatOrbCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
 import { access } from "@dodi/ui-recipes";
 
 import { QrCode } from "@/components/shared/qr-code";
@@ -9,7 +9,7 @@ import { Button, Icon, Text } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 /**
- * The code a device needs (web: access/device-code): typed on a dodi-bot,
+ * The code a device needs (web: access/device-code): typed on an Orb,
  * scanned by a dodi without a screen. The QR code holds the Wi-Fi password in
  * readable form, so it only shows after a tap and hides again when the app
  * leaves the foreground. Without a `secret` it only adds the network.
@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 export function DeviceCode({ secret, wifi }: { secret: PairingSecret | null; wifi: WifiNetwork }) {
   const t = useTranslations("access");
   const [isQrShown, setIsQrShown] = useState(false);
-  const isScanned = secret?.kind !== "globe";
+  const isScanned = secret?.kind !== "orb";
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -28,10 +28,10 @@ export function DeviceCode({ secret, wifi }: { secret: PairingSecret | null; wif
 
   return (
     <View className="gap-3">
-      <Text className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceGlobeSteps")}</Text>
+      <Text className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceOrbSteps")}</Text>
       {secret && !isScanned ? (
-        <Text selectable accessibilityLabel={`${t("deviceCodeLabel")}: ${formatGlobeCode(secret)}`} className={access.pairingCode}>
-          {formatGlobeCode(secret)}
+        <Text selectable accessibilityLabel={`${t("deviceCodeLabel")}: ${formatOrbCode(secret)}`} className={access.pairingCode}>
+          {formatOrbCode(secret)}
         </Text>
       ) : isQrShown ? (
         <View className={access.qr}>

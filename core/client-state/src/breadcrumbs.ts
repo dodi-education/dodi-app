@@ -117,7 +117,7 @@ export function buildCrumbs(
       return crumbs;
     }
 
-    // The approval page for a globe or agent sits outside settings but
+    // The approval page for an orb or agent sits outside settings but
     // belongs to Access.
     case "authorize":
       return [

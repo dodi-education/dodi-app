@@ -110,7 +110,7 @@ describe("Access", () => {
     const groups = groupAccess([
       view({ id: "me", is_current: true }),
       view({ id: "phone", kind: "app" }),
-      view({ id: "bot", kind: "globe" }),
+      view({ id: "bot", kind: "orb" }),
       view({ id: "dodi", kind: "explorer" }),
       view({ id: "cli", kind: "agent" }),
     ]);

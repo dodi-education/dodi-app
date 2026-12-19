@@ -20,7 +20,7 @@ import { serverErrorResponse } from "@/lib/error-logs";
 import { createIpRateLimit } from "@/lib/ip-rate-limit";
 import { DeviceSetupError, redeemDeviceSetup } from "@/services/device-setups";
 
-// A globe's lookup id is short. Guessing one only kills a stranger's code (the
+// An orb's lookup id is short. Guessing one only kills a stranger's code (the
 // proof would be wrong), but that is annoying enough.
 const isAllowed = createIpRateLimit({ limit: 20, windowMs: 10 * 60_000 });
 

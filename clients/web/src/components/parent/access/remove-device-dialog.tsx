@@ -79,7 +79,7 @@ function RemoveDevice({ device, onClose, onRemoved }: { device: AuthorizedClient
       </div>
       {isLost ? (
         <p role="note" className={access.warning}>
-          {t(device.kind === "explorer" ? "deviceLostExplorer" : "deviceLostGlobe")}
+          {t(device.kind === "explorer" ? "deviceLostExplorer" : "deviceLostOrb")}
         </p>
       ) : null}
       {failure ? (

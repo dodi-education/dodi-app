@@ -93,7 +93,7 @@ export const SETUP_ERROR_KEYS: Record<SetupFlowError, string> = {
 
 /** The `access` message key of each device's name. */
 export const DEVICE_KIND_KEYS: Record<PairedDeviceKind, string> = {
-  globe: "kindGlobe",
+  orb: "kindOrb",
   explorer: "kindExplorer",
 };
 

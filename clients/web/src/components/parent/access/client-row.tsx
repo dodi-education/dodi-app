@@ -31,7 +31,7 @@ const STATUS_BADGE: Record<ClientStatusKey, "blue" | "success" | "gray"> = {
 const KIND_ICON: Record<AuthorizedClientKind, IconName> = {
   browser: "lock",
   app: "lock",
-  globe: "qrcode",
+  orb: "qrcode",
   explorer: "qrcode",
   agent: "ai",
 };
@@ -49,7 +49,7 @@ export function ClientRow({ client, isRevoking, onRevoke, onEditKids }: ClientRo
   const { formatDateTime, formatDate } = useDateFormat();
   const status = clientStatusKey(client);
   const isAgent = client.kind === "agent";
-  const isDevice = client.kind === "globe" || client.kind === "explorer";
+  const isDevice = client.kind === "orb" || client.kind === "explorer";
   const { kids } = useKids();
   const kidNames = client.kid_ids.flatMap((id) => kids?.find((kid) => kid.id === id)?.display_name ?? []);
   const scopes = isAgent ? normalizeAgentScopes(client.scopes) : [];
@@ -97,7 +97,7 @@ export function ClientRow({ client, isRevoking, onRevoke, onEditKids }: ClientRo
             : t("neverSeen")}
         </RowMeta>
       </RowMain>
-      {client.kind === "globe" && onEditKids ? (
+      {client.kind === "orb" && onEditKids ? (
         <Button
           variant="outline"
           size="sm"

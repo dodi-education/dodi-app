@@ -473,7 +473,7 @@ features:
 
   - id: settings.devices
     area: settings
-    title: "dodi devices: add a dodi-bot or a dodi without a screen with a code, choose its children, remove it (also when lost), add Wi-Fi"
+    title: "dodi devices: add an Orb or a dodi without a screen with a code, choose its children, remove it (also when lost), add Wi-Fi"
     web: done
     mobile: done
     core: [client-state, protocol, vault]
@@ -481,7 +481,7 @@ features:
       A section of Settings > Access, hidden until the platform allows a kind
       of device (platform_config device_pairing). The app draws the code, the
       device redeems it; an Explorer (kind explorer, no screen) scans a QR code that
-      also holds the Wi-Fi (never saved or sent), a Globe (kind globe, dodi-bot)
+      also holds the Wi-Fi (never saved or sent), an Orb (kind orb)
       gets a typed code. Everything a
       device does is written down in docs/device-protocol.md; pairing is in
       core/protocol/src/device-pairing.ts, the flow in

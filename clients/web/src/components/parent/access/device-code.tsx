@@ -8,11 +8,11 @@ import { QrCode } from "@/components/shared/qr-code";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { formatExplorerQr, formatGlobeCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
+import { formatExplorerQr, formatOrbCode, formatWifiQr, type PairingSecret, type WifiNetwork } from "@dodi/protocol/device-pairing";
 import { access } from "@dodi/ui-recipes";
 
 /**
- * The code a device needs: typed on a dodi-bot, scanned by a dodi without a
+ * The code a device needs: typed on an Orb, scanned by a dodi without a
  * screen. The QR code holds the Wi-Fi password in readable form, so it only
  * shows after a tap and hides again when the page goes to the background.
  */
@@ -29,7 +29,7 @@ export function DeviceCode({
   const t = useTranslations("access");
   const tc = useTranslations("common");
   const [isQrShown, setIsQrShown] = useState(false);
-  const isScanned = secret?.kind !== "globe";
+  const isScanned = secret?.kind !== "orb";
 
   useEffect(() => {
     const hide = () => {
@@ -41,10 +41,10 @@ export function DeviceCode({
 
   return (
     <div className={cn("flex", access.block, "px-0")}>
-      <p className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceGlobeSteps")}</p>
+      <p className={access.note}>{t(!secret ? "wifiCodeSteps" : isScanned ? "deviceExplorerSteps" : "deviceOrbSteps")}</p>
       {secret && !isScanned ? (
         <code aria-label={t("deviceCodeLabel")} className={access.pairingCode}>
-          {formatGlobeCode(secret)}
+          {formatOrbCode(secret)}
         </code>
       ) : isQrShown ? (
         <div role="img" aria-label={t("deviceCodeLabel")} className={cn("flex", access.qr)}>

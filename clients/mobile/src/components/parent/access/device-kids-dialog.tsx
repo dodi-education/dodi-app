@@ -17,7 +17,7 @@ interface DeviceKidsDialogProps {
   onSaved: () => void;
 }
 
-/** Which children a dodi-bot may talk to (web: access/device-kids-dialog). The one it was set up for stays. */
+/** Which children an Orb may talk to (web: access/device-kids-dialog). The one it was set up for stays. */
 export function DeviceKidsDialog({ device, onClose, onSaved }: DeviceKidsDialogProps) {
   const t = useTranslations("access");
   const tc = useTranslations("common");

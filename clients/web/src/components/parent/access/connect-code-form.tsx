@@ -13,13 +13,13 @@ import { access } from "@dodi/ui-recipes";
 interface ConnectCodeFormProps {
   /** Distinguishes the input ids of several forms on one page. */
   id: string;
-  /** The field label, e.g. "Connect a globe". */
+  /** The field label, e.g. "Connect an orb". */
   label: string;
   /** Shown under the field (an error from a previous lookup). */
   error?: string | null;
 }
 
-/** The code a globe or agent shows: opens "Allow access" (/parent/authorize?code=…) for it. */
+/** The code an orb or agent shows: opens "Allow access" (/parent/authorize?code=…) for it. */
 export function ConnectCodeForm({ id, label, error }: ConnectCodeFormProps) {
   const t = useTranslations("access");
   const router = useRouter();

@@ -10,7 +10,7 @@ import { auth } from "./auth";
 import { scopedDb, serviceDb, type Db } from "./db";
 import { verifyDeviceBearer } from "./device-token";
 
-export type AuthVia = "user" | "globe" | "explorer" | "agent";
+export type AuthVia = "user" | "orb" | "explorer" | "agent";
 
 export interface AuthContext {
   /** The family the request acts as. */
@@ -29,7 +29,7 @@ export interface AuthContext {
   scopes: ReadonlySet<AgentScope> | null;
   /** The device id a device bearer belongs to. */
   deviceId?: string;
-  /** A dodi device (globe, explorer): the kids it may reach, the one it was set up for first. */
+  /** A dodi device (orb, explorer): the kids it may reach, the one it was set up for first. */
   kidIds?: readonly string[];
   /** The login session of a user request (browsers and the app). */
   sessionId?: string;
@@ -55,12 +55,12 @@ export interface AuthOptions {
    */
   memberScope?: AgentScope | "any";
   /**
-   * Dodi devices (globe, explorer) are refused everywhere unless the route
+   * Dodi devices (orb, explorer) are refused everywhere unless the route
    * opts in: `"any"` for what every device needs (whoami, its own entry),
-   * `"globe"` for what only a dodi-bot may do, `{ kidId }` for a kid's
+   * `"orb"` for what only an Orb may do, `{ kidId }` for a kid's
    * data, which the device must be allowed to reach.
    */
-  device?: "any" | "globe" | { kidId: string };
+  device?: "any" | "orb" | { kidId: string };
   /**
    * A person's request: the roles allowed (default: every member). Device
    * and agent requests are not affected; they need an opt-in of their own.
@@ -101,7 +101,7 @@ function readBearer(request: Request): string | null {
  *    in auth_sessions, then the family the session acts as (account_members,
  *    re-checked on every request); queries run as that family and login (RLS
  *    enforced).
- *  - dodi devices (globe, explorer) → platform-signed device token,
+ *  - dodi devices (orb, explorer) → platform-signed device token,
  *    re-checked against the device's row on every request. Default-deny: only
  *    routes that pass `device` accept them, and a kid's data only for a kid
  *    the device was allowed. Queries run as the account (RLS enforced).
@@ -160,7 +160,7 @@ export async function resolveAuth(
     const wanted = options.device;
     if (
       !wanted ||
-      (wanted === "globe" && device.kind !== "globe") ||
+      (wanted === "orb" && device.kind !== "orb") ||
       (typeof wanted === "object" && !row.kid_ids.includes(wanted.kidId))
     ) {
       throw new ForbiddenError("This device may not do that");

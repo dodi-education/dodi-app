@@ -24,7 +24,7 @@ interface DeviceSectionProps {
 
 /**
  * The family's dodi devices (web: access/device-section): add one with a code,
- * choose a dodi-bot's children, remove one. Hidden while there is nothing to
+ * choose an Orb's children, remove one. Hidden while there is nothing to
  * add or show.
  */
 export function DeviceSection({ devices, onChanged, onNotice }: DeviceSectionProps) {

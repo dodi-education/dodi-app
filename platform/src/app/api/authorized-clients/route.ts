@@ -6,7 +6,7 @@ import { requireAuth } from "@/lib/resolve-auth";
 import { listAuthorizedClients } from "@/services/authorized-clients";
 
 /**
- * The Access list: every browser, app, globe and agent that can open this
+ * The Access list: every browser, app, orb and agent that can open this
  * family's vault, plus signed-in sessions that never unlocked it.
  */
 export async function GET(request: Request): Promise<Response> {

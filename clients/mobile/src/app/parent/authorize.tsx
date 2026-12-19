@@ -4,8 +4,8 @@ import { AuthorizeAccess } from "@/components/parent/access/authorize-access";
 import { ShellContent } from "@/components/shared/shell-content";
 
 /**
- * "Allow access" for a globe or agent (web: parent/authorize). The link a
- * globe or `dodi login` prints arrives with its `code` route param; the parent
+ * "Allow access" for an orb or agent (web: parent/authorize). The link a
+ * orb or `dodi login` prints arrives with its `code` route param; the parent
  * layout's vault and PIN gates apply.
  */
 export default function AuthorizeScreen() {

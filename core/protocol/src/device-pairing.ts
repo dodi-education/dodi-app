@@ -1,21 +1,21 @@
 /**
- * Pairing a dodi device (the screen-free explorer, or dodi-bot = `globe`) with
+ * Pairing a dodi device (the screen-free explorer, or the Orb, kind `orb`) with
  * a family. The parent's app creates a code, the device redeems it:
  *
  *   app      draws a lookup id and a secret; tells the platform the lookup id
  *   code     explorer: a QR code it scans (with the Wi-Fi it needs to get online)
- *            globe: XXXX-XXXX-XXXX typed on its display
+ *            orb: XXXX-XXXX-XXXX typed on its display
  *   device   makes its ML-KEM and ML-DSA keys and redeems the lookup id with
  *            them and a proof made from the secret
  *   app      checks the proof, wraps the key to the device's KEM key (explorer:
- *            one kid's key, globe: the family's) and adds its own proof
+ *            one kid's key, orb: the family's) and adds its own proof
  *   device   checks that proof, then uses the key
  *
  * The platform carries every message but never sees the secret, so it can
  * neither slip in a device of its own nor hand the device a key it knows.
  *
  * The proofs' keys come from the secret. The explorer's has 128 bits. The
- * globe's has 40, so it is stretched with Argon2id: whoever wanted to guess it
+ * orb's has 40, so it is stretched with Argon2id: whoever wanted to guess it
  * would have to do so within the code's ten minutes, after that it proves
  * nothing any more.
  *
@@ -44,7 +44,7 @@ import {
 
 import { verifyDeviceKeys } from "./agent-key";
 
-export const PAIRED_DEVICE_KINDS = ["globe", "explorer"] as const;
+export const PAIRED_DEVICE_KINDS = ["orb", "explorer"] as const;
 export type PairedDeviceKind = (typeof PAIRED_DEVICE_KINDS)[number];
 
 /** How long a code can be redeemed and completed. */
@@ -56,7 +56,7 @@ export interface PairingSecret {
   kind: PairedDeviceKind;
   /** Names the setup; the platform knows it. */
   lookupId: string;
-  /** Never leaves the app except inside the code. Explorer: base64url; globe: 8 characters. */
+  /** Never leaves the app except inside the code. Explorer: base64url; orb: 8 characters. */
   secret: string;
 }
 
@@ -68,16 +68,16 @@ export interface WifiNetwork {
 
 const LOOKUP_BYTES = 10;
 const SECRET_BYTES = 16;
-const GLOBE_LOOKUP_LENGTH = 4;
-const GLOBE_CODE_LENGTH = 12;
+const ORB_LOOKUP_LENGTH = 4;
+const ORB_CODE_LENGTH = 12;
 
 export function createPairingSecret(kind: PairedDeviceKind): PairingSecret {
-  if (kind === "globe") {
-    const code = generateSocialId(GLOBE_CODE_LENGTH);
+  if (kind === "orb") {
+    const code = generateSocialId(ORB_CODE_LENGTH);
     return {
       kind,
-      lookupId: code.slice(0, GLOBE_LOOKUP_LENGTH),
-      secret: code.slice(GLOBE_LOOKUP_LENGTH),
+      lookupId: code.slice(0, ORB_LOOKUP_LENGTH),
+      secret: code.slice(ORB_LOOKUP_LENGTH),
     };
   }
   return {
@@ -87,19 +87,19 @@ export function createPairingSecret(kind: PairedDeviceKind): PairingSecret {
   };
 }
 
-/** The code a parent types on the globe: XXXX-XXXX-XXXX. */
-export function formatGlobeCode({ lookupId, secret }: PairingSecret): string {
+/** The code a parent types on the orb: XXXX-XXXX-XXXX. */
+export function formatOrbCode({ lookupId, secret }: PairingSecret): string {
   return (lookupId + secret).replace(/(.{4})(?=.)/g, "$1-");
 }
 
-/** A typed globe code, forgiving about case, spaces and dashes; null when it can't be one. */
-export function parseGlobeCode(typed: string): PairingSecret | null {
+/** A typed orb code, forgiving about case, spaces and dashes; null when it can't be one. */
+export function parseOrbCode(typed: string): PairingSecret | null {
   const code = typed.toUpperCase().replace(/[\s-]/g, "");
   if (!/^[A-HJKMNP-Z1-9]{12}$/.test(code)) return null;
   return {
-    kind: "globe",
-    lookupId: code.slice(0, GLOBE_LOOKUP_LENGTH),
-    secret: code.slice(GLOBE_LOOKUP_LENGTH),
+    kind: "orb",
+    lookupId: code.slice(0, ORB_LOOKUP_LENGTH),
+    secret: code.slice(ORB_LOOKUP_LENGTH),
   };
 }
 
@@ -233,7 +233,7 @@ export function verifyDevice(
   );
 }
 
-/** A key handed to a device: an explorer gets one kid's, a globe the family's. */
+/** A key handed to a device: an explorer gets one kid's, an orb the family's. */
 export interface DeviceKeyDelivery {
   deviceId: string;
   accountId: string;

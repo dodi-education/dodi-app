@@ -154,7 +154,7 @@ describe("a device's context", () => {
       await getDeviceContext(t.serviceDb, t.serviceDb, {
         accountId: stranger,
         kidId: mia,
-        kind: "globe",
+        kind: "orb",
         localDate: null,
         knownPromptsVersion: null,
       }),
@@ -192,10 +192,10 @@ describe("announcements", () => {
       .insertInto("authorized_clients")
       .values({
         account_id: accountId,
-        device_id: `globe-${(seq += 1)}`,
+        device_id: `orb-${(seq += 1)}`,
         kem_public_key: "k",
         sign_public_key: "s",
-        kind: "globe",
+        kind: "orb",
         status: "active",
       })
       .returning("id")

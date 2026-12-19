@@ -57,7 +57,7 @@ export async function listDataKeys(
   }));
 }
 
-/** The keys of these kids and of the personas their companions use: what a globe may open. */
+/** The keys of these kids and of the personas their companions use: what an orb may open. */
 export async function listDataKeysForKids(
   db: Db,
   accountId: string,

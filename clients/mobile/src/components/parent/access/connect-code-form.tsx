@@ -7,14 +7,14 @@ import { access } from "@dodi/ui-recipes";
 import { Button, Input, Label, Text } from "@/components/ui";
 
 interface ConnectCodeFormProps {
-  /** The field label, e.g. "Connect a globe". */
+  /** The field label, e.g. "Connect an orb". */
   label: string;
   /** Shown under the field (an error from a previous lookup). */
   error?: string | null;
 }
 
 /**
- * The code a globe or agent shows (web: access/connect-code-form): opens
+ * The code an orb or agent shows (web: access/connect-code-form): opens
  * "Allow access" (/parent/authorize?code=…) for it.
  */
 export function ConnectCodeForm({ label, error }: ConnectCodeFormProps) {

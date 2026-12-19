@@ -5,7 +5,7 @@ interface AuthorizeRedirectPageProps {
 }
 
 /**
- * The short link globes and the dodi CLI print (`<app>/authorize?code=…`):
+ * The short link orbs and the dodi CLI print (`<app>/authorize?code=…`):
  * "Allow access" lives in the parent area, which carries the vault and PIN
  * gates. Signed-out visitors reach this only after login (middleware keeps
  * the query in `next=`).

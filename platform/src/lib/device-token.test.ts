@@ -19,11 +19,11 @@ beforeAll(() => {
 
 describe("device-token", () => {
   it("issues + verifies a device bearer", () => {
-    const token = issueDeviceBearer("acct-1", "dev-1", "globe");
+    const token = issueDeviceBearer("acct-1", "dev-1", "orb");
     expect(verifyDeviceBearer(token)).toEqual({
       accountId: "acct-1",
       deviceId: "dev-1",
-      kind: "globe",
+      kind: "orb",
     });
   });
 
@@ -37,7 +37,7 @@ describe("device-token", () => {
   });
 
   it("rejects a tampered bearer", () => {
-    const token = issueDeviceBearer("acct-1", "dev-1", "globe");
+    const token = issueDeviceBearer("acct-1", "dev-1", "orb");
     expect(verifyDeviceBearer(token.slice(0, -2) + "zz")).toBeNull();
   });
 

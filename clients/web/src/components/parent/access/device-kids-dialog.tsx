@@ -26,7 +26,7 @@ interface DeviceKidsDialogProps {
   onSaved: () => void;
 }
 
-/** Which children a dodi-bot may talk to. The one it was set up for stays. */
+/** Which children an Orb may talk to. The one it was set up for stays. */
 export function DeviceKidsDialog({ device, onClose, onSaved }: DeviceKidsDialogProps) {
   return (
     <Dialog open={device !== null} onOpenChange={(isOpen) => (isOpen ? null : onClose())}>

@@ -9,11 +9,11 @@ import {
   createPairingSecret,
   derivePairingKeys,
   formatExplorerQr,
-  formatGlobeCode,
+  formatOrbCode,
   formatWifiQr,
   isValidWifi,
   parseDeviceQr,
-  parseGlobeCode,
+  parseOrbCode,
   proveDelivery,
   proveDevice,
   readTrustRecord,
@@ -65,19 +65,19 @@ describe("the code", () => {
     expect(isValidWifi({ ssid: "a", password: "short" })).toBe(false);
   });
 
-  it("reads a globe code however it is typed, and never confuses look-alikes", () => {
-    const setup = createPairingSecret("globe");
-    const code = formatGlobeCode(setup);
+  it("reads an orb code however it is typed, and never confuses look-alikes", () => {
+    const setup = createPairingSecret("orb");
+    const code = formatOrbCode(setup);
     expect(code).toMatch(/^[A-Z1-9]{4}-[A-Z1-9]{4}-[A-Z1-9]{4}$/);
-    expect(parseGlobeCode(code)).toEqual(setup);
-    expect(parseGlobeCode(` ${code.toLowerCase().replaceAll("-", " ")} `)).toEqual(setup);
+    expect(parseOrbCode(code)).toEqual(setup);
+    expect(parseOrbCode(` ${code.toLowerCase().replaceAll("-", " ")} `)).toEqual(setup);
     for (const bad of ["", "ABCD-EFGH", "ABCD-EFGH-JKM0", "ABCD-EFGH-JKMO", "ABCD-EFGH-JKML"]) {
-      expect(parseGlobeCode(bad), bad).toBeNull();
+      expect(parseOrbCode(bad), bad).toBeNull();
     }
   });
 });
 
-describe.each<PairedDeviceKind>(["explorer", "globe"])("pairing a %s", (kind) => {
+describe.each<PairedDeviceKind>(["explorer", "orb"])("pairing a %s", (kind) => {
   it("hands the key to the device that read the code", async () => {
     const setup = createPairingSecret(kind);
     const [app, device] = [await derivePairingKeys(setup), await derivePairingKeys({ ...setup })];
@@ -164,13 +164,13 @@ describe("test vectors", () => {
       }>;
       wifiCode: { wifi: { ssid: string; password: string }; code: string };
     };
-    expect(vectors.pairings.map((p) => p.setup.kind)).toEqual(["explorer", "globe"]);
+    expect(vectors.pairings.map((p) => p.setup.kind)).toEqual(["explorer", "orb"]);
     for (const p of vectors.pairings) {
       const keys = await derivePairingKeys(p.setup);
       expect(toBase64Url(keys.device)).toBe(p.deviceProofKey);
       expect(toBase64Url(keys.family)).toBe(p.familyProofKey);
-      expect(p.wifi ? formatExplorerQr(p.setup, p.wifi) : formatGlobeCode(p.setup)).toBe(p.code);
-      expect(p.wifi ? parseDeviceQr(p.code) : parseGlobeCode(p.code)).toEqual(
+      expect(p.wifi ? formatExplorerQr(p.setup, p.wifi) : formatOrbCode(p.setup)).toBe(p.code);
+      expect(p.wifi ? parseDeviceQr(p.code) : parseOrbCode(p.code)).toEqual(
         p.wifi ? { type: "setup", setup: p.setup, wifi: p.wifi } : p.setup,
       );
       expect(proveDevice(keys, p.setup, p.device)).toBe(p.deviceProof);

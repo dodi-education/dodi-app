@@ -237,9 +237,9 @@ export interface AuthorizedClients {
    */
   kid_key_wrap: string | null;
   /**
-   * browser | app (signed in, registered when adding its own wrap) | globe (dodi-bot) | explorer (screen-free dodi; both paired via device_setups) | agent (paired via enroll/claim/activate; scoped).
+   * browser | app (signed in, registered when adding its own wrap) | orb (dodi Orb) | explorer (screen-free dodi; both paired via device_setups) | agent (paired via enroll/claim/activate; scoped).
    */
-  kind: "browser" | "app" | "globe" | "explorer" | "agent";
+  kind: "browser" | "app" | "orb" | "explorer" | "agent";
   /**
    * Coarse, non-identifying description built by the client ("Firefox on Linux"). NULL = unknown.
    */
@@ -266,12 +266,12 @@ export interface AuthorizedClients {
   sign_public_key: string | null;
   status: Generated<"pending" | "active" | "revoked">;
   /**
-   * Globe/explorer: enc:v1 sealed DeviceTrustRecord (the public key the parent's app verified and the family's proof key). Server cannot open it.
+   * Orb/explorer: enc:v1 sealed DeviceTrustRecord (the public key the parent's app verified and the family's proof key). Server cannot open it.
    */
   trust_enc: string | null;
   updated_at: Generated<Timestamp>;
   /**
-   * Browsers and apps: the login whose device it is. NULL for the globe and agents.
+   * Browsers and apps: the login whose device it is. NULL for the orb and agents.
    */
   user_id: string | null;
 }
@@ -416,7 +416,7 @@ export interface DeviceSetups {
    */
   key_delivery: string | null;
   kid_id: string;
-  kind: "globe" | "explorer";
+  kind: "orb" | "explorer";
   /**
    * Names the setup. The secret in the same code never gets here.
    */

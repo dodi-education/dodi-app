@@ -1,7 +1,7 @@
 import { type Href, Redirect, useLocalSearchParams } from "expo-router";
 
 /**
- * The short link globes and the dodi CLI print (`<app>/authorize?code=…`,
+ * The short link orbs and the dodi CLI print (`<app>/authorize?code=…`,
  * web: app/authorize): "Allow access" lives in the parent area, which carries
  * the sign-in, vault and PIN gates.
  */

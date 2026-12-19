@@ -3,7 +3,7 @@ import { z } from "zod";
 import { InferenceProviderSchema } from "./keys";
 
 /**
- * What a dodi device (explorer, dodi-bot) gets from `ai.dodi.app/api/device/*`
+ * What a dodi device (explorer, orb) gets from `ai.dodi.app/api/device/*`
  * instead of `GET /api/keys`: access that runs out by itself. A device is
  * carried around and can be lost, so it never receives the account's key.
  *

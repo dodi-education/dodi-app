@@ -69,7 +69,7 @@ export type AcceptInvitationBody = z.infer<typeof AcceptInvitationBodySchema>;
 /** PUT /api/user-keys: the login's wraps after a password change or a new device. */
 export const PutUserKeysBodySchema = z.object({ vaultKeys: StoredVaultKeysSchema });
 
-/** POST /api/vault/device-wraps: one more device (agent, globe) on the family's vault. */
+/** POST /api/vault/device-wraps: one more device (agent, orb) on the family's vault. */
 export const AppendDeviceWrapBodySchema = z.object({
   deviceId: z.string().min(1).max(200),
   deviceKemPublicKey: z.string().min(1).max(4000),

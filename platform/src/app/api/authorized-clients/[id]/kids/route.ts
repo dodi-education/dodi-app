@@ -1,4 +1,4 @@
-/** PUT /api/authorized-clients/[id]/kids: which kids a globe may reach, besides the one it was set up for. */
+/** PUT /api/authorized-clients/[id]/kids: which kids an orb may reach, besides the one it was set up for. */
 import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 

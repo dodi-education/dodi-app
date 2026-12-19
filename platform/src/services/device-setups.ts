@@ -1,5 +1,5 @@
 /**
- * Pairing dodi devices (globe, explorer) with a family, the platform's half:
+ * Pairing dodi devices (orb, explorer) with a family, the platform's half:
  * it passes the messages of @dodi/protocol/device-pairing between the parent's
  * app and the device. The proofs inside are for the two of them; the platform
  * can't check them and says nothing about whether they are right.
@@ -244,7 +244,7 @@ export async function completeDeviceSetup(
       .insertInto("authorized_client_kids")
       .values({ client_id: clientId, kid_id: setup.kid_id, account_id: accountId, is_default: true })
       .execute();
-    if (setup.kind === "globe") {
+    if (setup.kind === "orb") {
       const isAdded = await appendDeviceWrap(trx, accountId, {
         deviceId: setup.device_id,
         deviceKemPublicKey: setup.kem_public_key!,
@@ -293,7 +293,7 @@ export async function deviceSetupStatus(
 
 // ----- Later changes ------------------------------------------------------------------
 
-/** The kids a globe may reach. The one it was set up for always stays. */
+/** The kids an orb may reach. The one it was set up for always stays. */
 export async function setDeviceKids(
   db: Db,
   accountId: string,
@@ -306,7 +306,7 @@ export async function setDeviceKids(
       .select("id")
       .where("id", "=", clientId)
       .where("account_id", "=", accountId)
-      .where("kind", "=", "globe")
+      .where("kind", "=", "orb")
       .where("status", "=", "active")
       .executeTakeFirst();
     if (!client) throw new DeviceSetupError("not_found");

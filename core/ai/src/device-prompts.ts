@@ -92,7 +92,7 @@ const PLACEHOLDERS: DodiContextInput = {
 
 const join = (lines: string[]): string => lines.join("\n");
 
-function voiceParts(kind: "explorer" | "globe"): DevicePromptPart[] {
+function voiceParts(kind: "explorer" | "orb"): DevicePromptPart[] {
   const named = (companionName: string, childLanguage: string): string =>
     join(buildAddressingSection({ ...PLACEHOLDERS, companionName, childLanguage }));
   return [
@@ -123,7 +123,7 @@ function fingerprint(value: unknown): string {
   return hash.toString(16).padStart(8, "0");
 }
 
-export function devicePrompts(kind: "explorer" | "globe"): DevicePrompts {
+export function devicePrompts(kind: "explorer" | "orb"): DevicePrompts {
   const prompts = {
     voice: voiceParts(kind),
     greetings: { long: greetingText("long"), short: greetingText("short"), birthday: greetingText("birthday") },

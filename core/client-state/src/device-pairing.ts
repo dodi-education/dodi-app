@@ -1,5 +1,5 @@
 /**
- * Adding a dodi device (globe or explorer) from the parent's app: the parent's
+ * Adding a dodi device (orb or explorer) from the parent's app: the parent's
  * half of @dodi/protocol/device-pairing. The screen starts a setup, shows its
  * code and asks `check` every few seconds; when a device shows up, its proof is
  * checked here and the key is handed over.
@@ -95,7 +95,7 @@ export function createDevicePairing(deps: DevicePairingDeps): DevicePairing {
   const { api, vault, preferences } = deps;
   const now = deps.now ?? Date.now;
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  /** Deriving a globe's keys takes a moment (Argon2id): once per setup. */
+  /** Deriving an orb's keys takes a moment (Argon2id): once per setup. */
   const keysOf = new Map<string, Promise<PairingKeys>>();
   const checking = new Map<string, Promise<SetupProgress>>();
 

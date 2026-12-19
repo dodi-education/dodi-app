@@ -172,7 +172,7 @@ export class VaultSession implements FieldVault {
     return { keyId, wrap: wrapKeyForDevice(fromBase64Url(kemPublicKey), this.#keys.get(keyId)!.key) };
   }
 
-  /** The family key, wrapped to a device that works for the whole family (the globe). */
+  /** The family key, wrapped to a device that works for the whole family (the orb). */
   wrapFamilyKeyForDevice(kemPublicKey: string): { keyId: string; wrap: KemWrappedKey } {
     return { keyId: DEFAULT_KEY_ID, wrap: wrapKeyForDevice(fromBase64Url(kemPublicKey), this.#familyKey()) };
   }
