@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * A dodi device's live channel (server-sent events): `ready`, then
- * `context_changed` (load the context again) and `unpaired` (forget the
- * family). Events carry no content. Closed after an hour; the device
+ * `context_changed` (load the context again), `call` (read GET
+ * /api/calls/current) and `unpaired` (forget the family). Events carry no
+ * content. Closed after an hour; the device
  * reconnects, and asks for the context once when it does.
  */
 export async function GET(request: Request): Promise<Response> {

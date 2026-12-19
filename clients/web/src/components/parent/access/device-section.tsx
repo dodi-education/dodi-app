@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { useKids } from "@/hooks/use-kids";
 import { clientState } from "@/lib/client-state";
 import { cn } from "@/lib/utils";
+import { useAccountStore } from "@/stores/account-store";
+import { useCallsConfigStore, useOutgoingCallStore } from "@/stores/outgoing-call-store";
+import { isCallUnderWay } from "@dodi/calls/outgoing-call";
 import type { AuthorizedClientView } from "@dodi/client-state/authorized-clients";
 import type { PairedDeviceKind } from "@dodi/protocol/device-pairing";
 import { access } from "@dodi/ui-recipes";
@@ -26,7 +29,8 @@ interface DeviceSectionProps {
 
 /**
  * The family's dodi devices: add one with a code, choose an Orb's
- * children, remove one. Hidden while there is nothing to add or show.
+ * children, call one that takes calls, remove one. Hidden while there is
+ * nothing to add or show.
  */
 export function DeviceSection({ devices, onChanged, onNotice }: DeviceSectionProps) {
   const t = useTranslations("access");
@@ -36,6 +40,20 @@ export function DeviceSection({ devices, onChanged, onNotice }: DeviceSectionPro
   const [isAddingWifi, setIsAddingWifi] = useState(false);
   const [kidsOf, setKidsOf] = useState<AuthorizedClientView | null>(null);
   const [removing, setRemoving] = useState<AuthorizedClientView | null>(null);
+  // Calling a device is for the owner and co-parents, and only where the platform offers calls.
+  const role = useAccountStore((s) => s.member?.role ?? null);
+  const mayCall = role === "owner" || role === "co_parent";
+  const areCallsEnabled = useCallsConfigStore((s) => s.isEnabled);
+  const isCalling = useOutgoingCallStore((s) => isCallUnderWay(s.phase));
+
+  useEffect(() => {
+    if (mayCall) void useCallsConfigStore.getState().load();
+  }, [mayCall]);
+
+  // Runs in the tap itself: the browser only asks for the microphone on a gesture.
+  const handleCall = useCallback((device: AuthorizedClientView, name: string) => {
+    void useOutgoingCallStore.getState().start({ clientId: device.id, name });
+  }, []);
 
   useEffect(() => {
     let isCurrent = true;
@@ -61,6 +79,8 @@ export function DeviceSection({ devices, onChanged, onNotice }: DeviceSectionPro
         revokingId={null}
         onRevoke={setRemoving}
         onEditKids={(kids?.length ?? 0) > 1 ? setKidsOf : undefined}
+        onCall={mayCall && areCallsEnabled ? handleCall : undefined}
+        isCallDisabled={isCalling}
         action={
           kinds.length > 0 ? (
             <Button variant="outline" size="sm" onClick={() => setIsAdding(true)}>

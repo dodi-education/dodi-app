@@ -55,7 +55,20 @@ describe("device event hub", () => {
     state.drop();
     await settle();
     expect(state.starts).toBe(2);
-    expect(mia.got).toEqual(["context_changed"]);
+    // A call may have started or ended meanwhile, too.
+    expect(mia.got).toEqual(["context_changed", "call"]);
+  });
+
+  it("rings only the device a call is for", async () => {
+    const { source, state } = fakeSource();
+    const hub = createDeviceEventHub(source);
+    const called = device();
+    const sibling = device({ clientId: "c2" });
+    const stranger = device({ accountId: "b", clientId: "c1" });
+    for (const { subscriber } of [called, sibling, stranger]) hub.subscribe(subscriber);
+    await settle();
+    state.announce({ type: "call", account_id: "a", client_id: "c1" });
+    expect([called.got, sibling.got, stranger.got]).toEqual([["call"], [], []]);
   });
 
   it("keeps trying while the database is away", async () => {
@@ -69,7 +82,7 @@ describe("device event hub", () => {
     expect(waits).toEqual([1000, 5000, 15000]);
     unsubscribe();
     state.announce({ type: "context_changed", account_id: "a", kid_id: "mia" });
-    expect(mia.got).toEqual(["context_changed"]); // only the one after connecting
+    expect(mia.got).toEqual(["context_changed", "call"]); // only the ones after connecting
   });
 });
 
@@ -91,7 +104,7 @@ describe("a device's stream", () => {
     );
     return {
       text: new Response(stream).text(),
-      send: (t: "unpaired" | "context_changed") => subscriber!.send(t),
+      send: (t: "unpaired" | "context_changed" | "call") => subscriber!.send(t),
       kidIds: () => subscriber!.kidIds,
       unsubscribe,
       abort,
@@ -132,6 +145,16 @@ describe("a device's stream", () => {
     expect(s.kidIds()).toEqual(["mia", "ben"]);
     s.abort.abort();
     await s.text;
+  });
+
+  it("passes a call on without looking the device up again", async () => {
+    const loadKidIds = vi.fn(async () => ["mia"]);
+    const s = open({ loadKidIds });
+    s.send("call");
+    await settle();
+    expect(loadKidIds).not.toHaveBeenCalled();
+    s.abort.abort();
+    expect(await s.text).toBe("retry: 5000\nevent: ready\ndata: {}\n\nevent: call\ndata: {}\n\n");
   });
 
   it("stops when the device hangs up", async () => {

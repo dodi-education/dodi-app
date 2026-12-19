@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
   },
   transpilePackages: [
     "@dodi/ai",
+    "@dodi/calls",
     "@dodi/character",
     "@dodi/client-state",
     "@dodi/crypto",

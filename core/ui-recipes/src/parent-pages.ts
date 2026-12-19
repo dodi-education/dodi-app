@@ -247,3 +247,30 @@ export const access = {
   success: "text-sm text-success",
   warning: "text-sm text-warning",
 } as const;
+
+/**
+ * A call a parent places to a dodi device: one card that stays on screen
+ * while the parent moves around the app (who is called, how the call stands,
+ * mute and hang up).
+ */
+export const call = {
+  panel: "gap-3 rounded-2xl border border-border bg-card p-4",
+  /** Docked above the bottom edge, over the page. */
+  webPanel:
+    "fixed left-1/2 z-50 flex w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 flex-col shadow-lg outline-none",
+  webPanelBottom: "bottom-[calc(1rem+env(safe-area-inset-bottom,0px))]",
+  /** While the "build is running" pill holds the bottom edge. */
+  webPanelRaised: "bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]",
+  header: "flex-row items-center gap-3",
+  /** The call icon circle; pulses (web) while it rings. */
+  icon: "size-[34px] shrink-0 items-center justify-center rounded-full bg-primary-soft",
+  webIcon: "flex text-primary",
+  body: "flex-1 shrink gap-0.5",
+  title: "text-[15px] font-semibold",
+  status: "text-sm text-muted-foreground",
+  /** Why a call is over, when it did not end the usual way. */
+  problem: "text-sm text-destructive",
+  /** "End-to-end encrypted", with a lock. */
+  note: "flex-row items-center gap-1.5 text-xs text-muted-foreground",
+  actions: "flex-row items-center justify-end gap-2",
+} as const;

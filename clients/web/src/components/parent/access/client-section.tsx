@@ -17,6 +17,9 @@ interface ClientSectionProps {
   onRevoke: (client: AuthorizedClientView) => void;
   /** Dodi devices: choose an orb's children. Omit when there is nothing to choose. */
   onEditKids?: (client: AuthorizedClientView) => void;
+  /** Dodi devices: call one. Omit where calling is not offered. */
+  onCall?: (client: AuthorizedClientView, name: string) => void;
+  isCallDisabled?: boolean;
   /** The header's action button (as on the Companions page). */
   action?: React.ReactNode;
   /** Blocks under the rows (connect forms, sign out). */
@@ -33,6 +36,8 @@ export function ClientSection({
   revokingId,
   onRevoke,
   onEditKids,
+  onCall,
+  isCallDisabled,
   action,
   children,
 }: ClientSectionProps) {
@@ -52,6 +57,8 @@ export function ClientSection({
           isRevoking={revokingId === client.id}
           onRevoke={onRevoke}
           onEditKids={onEditKids}
+          onCall={onCall}
+          isCallDisabled={isCallDisabled}
         />
       ))}
       {children}

@@ -32,6 +32,8 @@
     "authorized_clients.kind": "'browser' | 'app' | 'orb' | 'explorer' | 'agent'",
     "device_setups.kind": "'orb' | 'explorer'",
     "device_setups.status": "Generated<'open' | 'redeemed' | 'completed' | 'cancelled'>",
-    "authorized_clients.status": "Generated<'pending' | 'active' | 'revoked'>"
+    "authorized_clients.status": "Generated<'pending' | 'active' | 'revoked'>",
+    "calls.status": "Generated<'ringing' | 'answered' | 'declined' | 'missed' | 'cancelled' | 'ended'>",
+    "call_rings.status": "Generated<'ringing' | 'answered' | 'declined' | 'unavailable' | 'stopped'>"
   }
 }

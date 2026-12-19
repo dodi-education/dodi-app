@@ -7,6 +7,7 @@ import { createStore } from "zustand/vanilla";
 
 import {
   allowAccessRequest,
+  canBeCalled,
   claimAccessRequest,
   clientStatusKey,
   createAgentAccessKey,
@@ -118,6 +119,16 @@ describe("Access", () => {
     expect(groups.browsersAndApps.map((c) => c.id)).toEqual(["phone"]);
     expect(groups.devices.map((c) => c.id)).toEqual(["bot", "dodi"]);
     expect(groups.agents.map((c) => c.id)).toEqual(["cli"]);
+  });
+
+  it("offers a call only to an active dodi device that takes calls", () => {
+    expect(canBeCalled(view({ kind: "orb", can_take_calls: true }))).toBe(true);
+    expect(canBeCalled(view({ kind: "orb", can_take_calls: false }))).toBe(false);
+    // A platform without calls does not send the field.
+    expect(canBeCalled(view({ kind: "orb" }))).toBe(false);
+    expect(canBeCalled(view({ kind: "orb", can_take_calls: true, status: "revoked" }))).toBe(false);
+    expect(canBeCalled(view({ kind: "app", can_take_calls: true }))).toBe(false);
+    expect(canBeCalled(view({ kind: "agent", can_take_calls: true }))).toBe(false);
   });
 
   it("reads statuses, including signed-in sessions without vault access", () => {

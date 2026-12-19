@@ -121,6 +121,8 @@ export interface AuthorizedClientView {
   device_id: string | null;
   /** Explorers: the label of the kid's key it was handed last. */
   kid_key_id: string | null;
+  /** Dodi devices: calls are switched on there, so it can be called. */
+  can_take_calls: boolean;
 }
 
 /** Create a pending (unclaimed) agent with a short pairing code. Service-role. */
@@ -424,6 +426,7 @@ export async function listAuthorizedClients(
       kid_key_id: row.kid_key_wrap
         ? (JSON.parse(row.kid_key_wrap) as { key_id: string }).key_id
         : null,
+      can_take_calls: row.status === "active" && !isExpired && row.can_take_calls,
     };
   });
   for (const session of sessions) {
@@ -445,6 +448,7 @@ export async function listAuthorizedClients(
       trust_enc: null,
       device_id: null,
       kid_key_id: null,
+      can_take_calls: false,
     });
   }
   return clients;
@@ -537,6 +541,8 @@ export async function revokeOwnDevice(
 }
 
 export interface DeviceSelf {
+  /** Its own entry: what a call names as caller or callee. */
+  id: string;
   kind: AuthorizedClientKind;
   name: string | null;
   /** The one it was set up for first. */
@@ -554,11 +560,12 @@ export async function getDeviceSelf(
 ): Promise<DeviceSelf> {
   const row = await db
     .selectFrom("authorized_clients")
-    .select(["kind", "name", "kid_key_wrap"])
+    .select(["id", "kind", "name", "kid_key_wrap"])
     .where("device_id", "=", deviceId)
     .where("account_id", "=", accountId)
     .executeTakeFirstOrThrow();
   return {
+    id: row.id,
     kind: row.kind,
     name: row.name,
     kid_ids: kidIds,

@@ -1,0 +1,34 @@
+{
+  "name": "@dodi/calls",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./call-key": "./src/call-key.ts",
+    "./ports": "./src/ports.ts",
+    "./call-api": "./src/call-api.ts",
+    "./outgoing-call": "./src/outgoing-call.ts",
+    "./calls-config-store": "./src/calls-config-store.ts",
+    "./*": "./src/*.ts"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@dodi/client-state": "workspace:*",
+    "@dodi/crypto": "workspace:*",
+    "@dodi/protocol": "workspace:*",
+    "zustand": "^5.0.11"
+  },
+  "devDependencies": {
+    "@dodi/vault": "workspace:*",
+    "typescript": "^5",
+    "vitest": "^4.1.8"
+  }
+}

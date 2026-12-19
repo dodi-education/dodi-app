@@ -59,13 +59,14 @@ Send it as `Authorization: Bearer <token>`. It lasts 15 minutes; sign in again o
 
 | Route | |
 |---|---|
-| `GET /api/authorized-clients/self` | kind, name, `kid_ids`, the explorer's current `kid_key` |
+| `GET /api/authorized-clients/self` | `id` (its own entry), kind, name, `kid_ids`, the explorer's current `kid_key` |
 | `GET /api/authorized-clients/self/context` | everything for a conversation |
 | `GET /api/authorized-clients/self/events` | live channel |
 | `GET /api/kids`, `GET /api/kids/<id>` | only its children |
 | `GET`, `POST /api/kids/<id>/transcripts` | conversations |
 | `GET /api/kids/<id>/memories`, `POST /api/kids/<id>/memory-sync` | memory |
 | `GET /api/vault/keys`, `GET /api/vault/data-keys` | orb only |
+| `/api/calls/*` | calls, orb only for now (see Calls) |
 
 Everything else answers 403. `platform/src/lib/device-routes.test.ts` holds the complete list.
 
@@ -101,7 +102,7 @@ Everything else answers 403. `platform/src/lib/device-routes.test.ts` holds the 
 | `ready` | connected; load the context once |
 | `context_changed` | load the context again, at the latest before the next conversation |
 | `unpaired` | sign in once more. Erase only if that answers `DEVICE_UNPAIRED` |
-| `call` | reserved |
+| `call` | a call for this device started or changed; read `GET /api/calls/current` |
 
 Ignore unknown events. A comment line arrives every 30 seconds; after 90 seconds of silence, reconnect. The server ends the connection after an hour. Wait 5 seconds before reconnecting, doubling up to 5 minutes. Without a channel, ask for the context every 5 minutes.
 
@@ -152,6 +153,31 @@ A parent can replace a child's key, for example after a device was lost. The old
 3. Check the proof with the stored family proof key, over the account and child known from pairing. If it fails, keep the old key and don't use the new one.
 4. Load the context again. Re-seal anything not sent yet with the new key.
 
-## Calls (not built)
+## Calls
 
-The event name `call` is reserved. Calls between dodis will be end-to-end encrypted and go through dodi's own relay. An explorer can already open its child's friend keys, and `SealedEnvelope` (`core/protocol/src/envelope.ts`) can carry a call request that only the friend's device reads.
+End-to-end encrypted audio calls between a family's clients. A call runs from one client (an Orb, or the browser or app a parent calls from) to one paired device. The platform does the signalling only. The audio goes through dodi's own rtc server as frames the two ends encrypt; the server relays them and can read none. The app cannot be called. Reference code: `core/protocol/src/calls.ts` (the shapes), `platform/src/services/calls.ts`.
+
+**Switching it on.** A device takes calls only after it said so: `PUT /api/calls/availability` with `{"can_take_calls": true}`. Send the current setting at every start and whenever it changes. Calls are off on a new device.
+
+**The call key.** The caller draws 32 random bytes. Sealed, it is an ordinary field (`enc:v1:k1:…`, the family key) whose plaintext is the key as base64url without padding. Both ends hand that same base64url text to the rtc library as its shared key, as text, so every library derives the same frame key from it.
+
+**Placing a call.**
+
+1. `GET /api/calls/targets` gives `{is_enabled, targets: [{id, kind, name, kid_ids}]}`: the family's other devices that take calls.
+2. `POST /api/calls` with `{callee_client_id, sealed_call_key}`. 201 gives `{call, rtc: {url, token}}`. 409 has a `code`: `NOT_ENABLED`, `BUSY` (this device is in a call) or `NOT_REACHABLE` (everything about the other end; show one message for it).
+3. A `call` event followed by `GET /api/calls/current` tells how it goes on: `answered`, or no call any more (declined, nobody accepted within 45 seconds, ended). Show one message for every way it did not come about.
+4. Join the room once the call is answered: connect to `rtc.url` with `rtc.token`, frame encryption on with the call key. The room is the call, and a participant's identity is its client `id`. The token is good for ten minutes. The microphone stays off until then. (The app has no live channel, so it joins at once and takes the other end joining as the answer.) Leave again if the library says encryption is not on.
+5. `POST /api/calls/<id>/end` cancels a call that still rings and hangs up one that runs. Placing a new call ends one this client placed before and never ended.
+
+**Being called.**
+
+1. The `call` event arrives, or `ready` after a reconnect. `GET /api/calls/current` gives the call (204: none). A call is `{id, status, caller_client_id, caller_kind, callee_client_ids, sealed_call_key, created_at, answered_at, ended_at}`; `caller_kind` is `orb`, `browser` or `app`. This device is called when its `id` is in `callee_client_ids`.
+2. Ring. **A device never accepts by itself**: the microphone stays off until a person accepts on the device.
+3. Accept: `POST /api/calls/<id>/accept` gives `{call, rtc}`; open the key and join as above. 409 `NOT_RINGING`: the caller gave up meanwhile.
+4. Or `POST /api/calls/<id>/decline`, with `{"reason": "unavailable"}` when the device could not ring at all (night mode, an alarm).
+5. Stop ringing when `current` no longer shows the call, or shows another status than `ringing`.
+6. `POST /api/calls/<id>/end` hangs up.
+
+A call rings for 45 seconds and runs for an hour at most; the platform ends what is overdue. The key is gone from the platform as soon as the call is over.
+
+**Not built yet.** Calls to and from an explorer (it holds its child's key, not the family's, so its call key will be sealed to the device), calls between friends in different families, and dodi taking part in a call.

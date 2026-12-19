@@ -1,4 +1,4 @@
-# Local development database only (the apps still run with `pnpm dev`).
+# Local development database, and optionally the rtc server for calls (the apps still run with `pnpm dev`).
 #
 #   docker compose -f docker-compose.dev.yml up -d
 #   docker compose -f docker-compose.dev.yml down        # keep data
@@ -17,6 +17,15 @@
 #   docker compose -f docker-compose.dev.yml exec -T postgres \
 #     env DODI_MIGRATOR_PASSWORD=dodi_migrator DODI_BLOG_PASSWORD=dodi_blog \
 #     bash < ../dodi-com/ops/hosting/postgres/init/01-blog-db.sh
+
+# Calls need an rtc server. It is in the `calls` profile, so it only starts when asked:
+#   RTC_NODE_IP=<this machine's LAN address> docker compose -f docker-compose.dev.yml --profile calls up -d rtc
+# and in platform/.env.local:
+#   RTC_SERVICE_URL=ws://<the same address>:7880
+#   RTC_API_KEY=devkey
+#   RTC_API_SECRET=devsecret-devsecret-devsecret-devsecret
+# RTC_NODE_IP is the address the other end (an Orb, a phone) sends its audio to,
+# so 127.0.0.1 only works for clients on this machine.
 
 name: dodi-dev
 
@@ -42,6 +51,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  rtc:
+    image: livekit/livekit-server:v1.14.1
+    profiles: ["calls"]
+    restart: unless-stopped
+    # Host networking: the media ports must be reachable from other devices
+    # on the network exactly as the server announces them.
+    network_mode: host
+    environment:
+      LIVEKIT_KEYS: "devkey: devsecret-devsecret-devsecret-devsecret"
+    command:
+      - "--config-body"
+      - |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+        room:
+          auto_create: true
+          max_participants: 3
+          empty_timeout: 30
+          departure_timeout: 20
+      - "--node-ip"
+      - "${RTC_NODE_IP:-127.0.0.1}"
 
 volumes:
   pgdata_dev:

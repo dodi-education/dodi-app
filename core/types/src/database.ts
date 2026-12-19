@@ -191,6 +191,13 @@ export type AuthorizedClientUpdate = Update<"authorized_clients">;
 export type AuthorizedClientKind = AuthorizedClient["kind"];
 export type AuthorizedClientStatus = "pending" | "active" | "revoked";
 
+/** An audio call between two clients of a family. Metadata only: the platform never has the audio or the call key. */
+export type Call = Row<"calls">;
+export type CallStatus = Call["status"];
+/** One device asked to ring for a call. */
+export type CallRing = Row<"call_rings">;
+export type CallRingStatus = CallRing["status"];
+
 export type InviteCode = Row<"invite_codes">;
 export type InviteCodeInsert = Insert<"invite_codes">;
 export type InviteCodeUpdate = Update<"invite_codes">;

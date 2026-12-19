@@ -12,7 +12,7 @@ import { createLogger } from "@/logger";
 
 const log = createLogger("device-events");
 
-export type DeviceEventType = "unpaired" | "context_changed";
+export type DeviceEventType = "unpaired" | "context_changed" | "call";
 
 /** What the database announces: whom it concerns, not what changed. */
 export interface DeviceAnnouncement {
@@ -75,7 +75,12 @@ export function createDeviceEventHub(
           isListening = false;
           void listen();
         });
-        if (attempt > 0 || hasListened) for (const s of [...subscribers]) s.send("context_changed");
+        if (attempt > 0 || hasListened) {
+          for (const s of [...subscribers]) {
+            s.send("context_changed");
+            s.send("call");
+          }
+        }
         hasListened = true;
         return;
       } catch (error) {
@@ -161,7 +166,8 @@ export function deviceEventStream(
         send: (type) => {
           event(type);
           if (type === "unpaired") stop();
-          else checkDevice();
+          // A call changes nothing about the device itself.
+          else if (type !== "call") checkDevice();
         },
       };
       const checkDevice = (): void => {

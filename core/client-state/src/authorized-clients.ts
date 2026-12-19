@@ -70,6 +70,8 @@ export interface AuthorizedClientView {
   device_id: string | null;
   /** Explorers: the label of the kid's key it was handed last. */
   kid_key_id: string | null;
+  /** Dodi devices: the device said it takes calls. Absent from a platform that has no calls. */
+  can_take_calls?: boolean;
 }
 
 /** The Access screen's sections. */
@@ -133,6 +135,15 @@ export function groupAccess(clients: readonly AuthorizedClientView[]): AccessGro
     devices: others.filter((c) => c.kind === "orb" || c.kind === "explorer"),
     agents: others.filter((c) => c.kind === "agent"),
   };
+}
+
+/** Whether a parent can call this entry: an active dodi device that takes calls. */
+export function canBeCalled(client: AuthorizedClientView): boolean {
+  return (
+    (client.kind === "orb" || client.kind === "explorer") &&
+    client.status === "active" &&
+    client.can_take_calls === true
+  );
 }
 
 // ----- Building with the family's providers (`studio`) ------------------------

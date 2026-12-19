@@ -494,6 +494,32 @@ features:
       - "clients/web/src/components/parent/access/wifi-code-dialog.tsx"
     mobile_paths:
       - "clients/mobile/src/components/parent/access/device-section.tsx"
+
+  - id: settings.calls
+    area: settings
+    title: "Call a dodi device from the app: a parent calls an Orb that takes calls, end-to-end encrypted audio"
+    web: done
+    mobile: planned
+    core: [calls, protocol, vault]
+    notes: >-
+      Outgoing only: the app cannot be called. A "Call" button on a device in
+      Settings > Access (owner and co-parents, only where the platform offers
+      calls and the device said it takes them), and a call card that stays
+      while the parent moves between parent pages. The call key is made and
+      sealed under the family key on the client; audio is encrypted frame by
+      frame and a browser that cannot do that does not call. Logic in
+      core/calls (outgoing-call.ts, call-key.ts), wire shapes in
+      core/protocol/src/calls.ts. Mobile needs a native WebRTC module in the
+      dev client and the audio hand-over with the voice chat
+      (react-native-audio-api owns the audio session today); the store, the
+      media port contract (core/calls/src/call-media.contract.ts), the strings
+      and the recipes are shared and ready for it.
+    web_paths:
+      - "clients/web/src/components/parent/calls/call-dialog.tsx"
+      - "clients/web/src/components/parent/access/client-row.tsx"
+      - "clients/web/src/components/parent/access/device-section.tsx"
+      - "clients/web/src/lib/calls/call-media.ts"
+      - "clients/web/src/stores/outgoing-call-store.ts"
       - "clients/mobile/src/components/parent/access/add-device-dialog.tsx"
       - "clients/mobile/src/components/parent/access/device-kids-dialog.tsx"
       - "clients/mobile/src/components/parent/access/remove-device-dialog.tsx"

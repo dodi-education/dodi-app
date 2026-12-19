@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import {
   AGENT_SCOPE_LABEL_KEYS,
   CLIENT_KIND_KEYS,
+  canBeCalled,
   clientDisplayName,
   clientStatusKey,
   type AuthorizedClientView,
@@ -41,11 +42,16 @@ interface ClientRowProps {
   isRevoking: boolean;
   onRevoke: (client: AuthorizedClientView) => void;
   onEditKids?: (client: AuthorizedClientView) => void;
+  /** Dodi devices: call it. `name` is how the call names it (its kids, or the device). Omit where calling is not offered. */
+  onCall?: (client: AuthorizedClientView, name: string) => void;
+  /** A call is under way: no second one. */
+  isCallDisabled?: boolean;
 }
 
-/** One entry of the Access list: name, kind, status, (agents) scopes and expiry, last use, Revoke. */
-export function ClientRow({ client, isRevoking, onRevoke, onEditKids }: ClientRowProps) {
+/** One entry of the Access list: name, kind, status, (agents) scopes and expiry, last use, Call, Revoke. */
+export function ClientRow({ client, isRevoking, onRevoke, onEditKids, onCall, isCallDisabled }: ClientRowProps) {
   const t = useTranslations("access");
+  const tCalls = useTranslations("calls");
   const { formatDateTime, formatDate } = useDateFormat();
   const status = clientStatusKey(client);
   const isAgent = client.kind === "agent";
@@ -54,6 +60,8 @@ export function ClientRow({ client, isRevoking, onRevoke, onEditKids }: ClientRo
   const kidNames = client.kid_ids.flatMap((id) => kids?.find((kid) => kid.id === id)?.display_name ?? []);
   const scopes = isAgent ? normalizeAgentScopes(client.scopes) : [];
   const name = clientDisplayName(client) || (isAgent ? t("unnamedAgent") : isDevice ? t(CLIENT_KIND_KEYS[client.kind]) : t("unknownDevice"));
+  // A call is to the people at the device, so it is named after them where the app knows them.
+  const callName = kidNames.length > 0 ? kidNames.join(", ") : name;
 
   return (
     <Row>
@@ -97,6 +105,19 @@ export function ClientRow({ client, isRevoking, onRevoke, onEditKids }: ClientRo
             : t("neverSeen")}
         </RowMeta>
       </RowMain>
+      {onCall && canBeCalled(client) ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          disabled={isCallDisabled}
+          aria-label={tCalls("callDevice", { name: callName })}
+          onClick={() => onCall(client, callName)}
+        >
+          <Icon name="phone" size={14} />
+          {tCalls("call")}
+        </Button>
+      ) : null}
       {client.kind === "orb" && onEditKids ? (
         <Button
           variant="outline"

@@ -58,6 +58,8 @@ import {
   IconNumber123,
   IconPalette,
   IconPencil,
+  IconPhone,
+  IconPhoneOff,
   IconPhoto,
   IconPhotoAi,
   IconPlayerPlayFilled,
@@ -145,6 +147,8 @@ export type IconName =
   | "mic_on"
   | "palette"
   | "personas"
+  | "phone"
+  | "phone_off"
   | "play"
   | "kids"
   | "qrcode"
@@ -242,6 +246,8 @@ const ICONS: Record<IconName, ComponentType<TablerIconProps>> = {
   mic_on: IconMicrophone,
   palette: IconPalette,
   personas: IconMasksTheater,
+  phone: IconPhone,
+  phone_off: IconPhoneOff,
   play: IconPlayerPlayFilled,
   kids: IconUser,
   qrcode: IconQrcode,

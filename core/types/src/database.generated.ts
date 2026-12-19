@@ -219,6 +219,10 @@ export interface AuthorizedClientKids {
 
 export interface AuthorizedClients {
   account_id: string | null;
+  /**
+   * Dodi devices: set by the device itself when calls are switched on there. Only such a device is offered as a call target.
+   */
+  can_take_calls: Generated<boolean>;
   created_at: Generated<Timestamp>;
   device_id: string;
   enrolled_at: Timestamp | null;
@@ -310,6 +314,52 @@ export interface AuthVerifications {
   identifier: string;
   updated_at: Generated<Timestamp>;
   value: string;
+}
+
+export interface CallRings {
+  account_id: string;
+  call_id: string;
+  client_id: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  /**
+   * ringing | answered (this device took the call) | declined | unavailable (the device could not ring, e.g. night mode) | stopped (the call ended, or another device answered).
+   */
+  status: Generated<"ringing" | "answered" | "declined" | "unavailable" | "stopped">;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface Calls {
+  answered_at: Timestamp | null;
+  answered_by_client_id: string | null;
+  /**
+   * Equal to caller_account_id for a call inside a family; a second column because calls between friends span two.
+   */
+  callee_account_id: string;
+  caller_account_id: string;
+  /**
+   * The authorized_clients row that placed the call: an Orb, or the browser or app a parent calls from.
+   */
+  caller_client_id: string;
+  /**
+   * When ringing started.
+   */
+  created_at: Generated<Timestamp>;
+  ended_at: Timestamp | null;
+  /**
+   * Whether dodi takes part in the call. Not used yet.
+   */
+  has_ai_voice: Generated<boolean>;
+  /**
+   * Also the room name on the rtc server.
+   */
+  id: Generated<string>;
+  /**
+   * The call key, sealed by the caller for the ends (enc:v1). NULL once the call is over. Server cannot open it.
+   */
+  sealed_call_key: string | null;
+  status: Generated<"ringing" | "answered" | "declined" | "missed" | "cancelled" | "ended">;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface CharacterAssets {
@@ -987,6 +1037,8 @@ export interface DB {
   auth_verifications: AuthVerifications;
   authorized_client_kids: AuthorizedClientKids;
   authorized_clients: AuthorizedClients;
+  call_rings: CallRings;
+  calls: Calls;
   character_asset_sharings: CharacterAssetSharings;
   character_assets: CharacterAssets;
   companions: Companions;
